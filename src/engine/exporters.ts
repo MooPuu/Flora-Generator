@@ -46,6 +46,8 @@ function cloneCleanForExport(source: THREE.Group, scale: ExportScale = 1): THREE
         roughnessMap: srcMat.roughnessMap ?? null,
         roughness: srcMat.roughness,
         metalness: srcMat.metalness,
+        emissive: srcMat.emissive ? srcMat.emissive.clone() : new THREE.Color(0x000000),
+        emissiveIntensity: srcMat.emissiveIntensity ?? 0,
         alphaTest: srcMat.alphaTest,
         side: srcMat.side,
       });

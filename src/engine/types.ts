@@ -56,6 +56,7 @@ export interface PlantParams {
   flowersEnabled: boolean;
   flowerCount: number;
   flowerSize: number;
+  flowerPetals: number;     // 4..12 petals per bloom
   flowerColor: string;
   flowerCenterColor: string;
 
@@ -65,6 +66,9 @@ export interface PlantParams {
   tipColor: string;
   dryRatio: number;         // 0..1 fraction of dried/autumn blades
   dryColor: string;         // Color for dried/autumn blades
+  snowAmount: number;       // 0..1 winter snow/frost dusting on upper tips
+  emissiveColor: string;    // Bioluminescence / glow tint
+  emissiveStrength: number; // 0..2.0 emissive intensity
   colorVariation: number;   // Per-blade HSL jitter (0..0.4)
   aoStrength: number;       // Root crown darkening (0..0.85)
   roughness: number;        // 0.15..0.95
@@ -122,7 +126,10 @@ export type PresetCategory =
   | 'Succulents'
   | 'Cacti'
   | 'Moss & Fungi'
-  | 'Water & Aquatic';
+  | 'Water & Aquatic'
+  | 'Crops & Herbs'
+  | 'Winter & Alpine'
+  | 'Sci-Fi & Alien';
 
 export interface PlantPreset {
   id: string;

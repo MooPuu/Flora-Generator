@@ -217,6 +217,18 @@ export default function App() {
     commitParams((prev) => ({ ...prev, seed: nextSeed }));
   }, [commitParams]);
 
+  const handleSmartMutate = useCallback(() => {
+    commitParams((prev) => ({
+      ...prev,
+      seed: Math.floor(1 + Math.random() * 99999),
+      height: Number(Math.max(0.25, Math.min(2.5, prev.height * (0.88 + Math.random() * 0.24))).toFixed(2)),
+      droop: Number(Math.max(0.05, Math.min(2.1, prev.droop * (0.82 + Math.random() * 0.36))).toFixed(2)),
+      twist: Number(Math.max(0, Math.min(2.0, prev.twist + (Math.random() - 0.5) * 0.25)).toFixed(2)),
+      tiltSpread: Number(Math.max(0.15, Math.min(1.45, prev.tiltSpread * (0.88 + Math.random() * 0.24))).toFixed(2)),
+    }));
+    showToast('Mutated plant variation');
+  }, [commitParams, showToast]);
+
   const presetOptions = useMemo(() => {
     const order = [
       'Grass',
@@ -230,6 +242,9 @@ export default function App() {
       'Cacti',
       'Moss & Fungi',
       'Water & Aquatic',
+      'Crops & Herbs',
+      'Winter & Alpine',
+      'Sci-Fi & Alien',
     ];
     return [...PLANT_PRESETS]
       .sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category))
@@ -523,6 +538,15 @@ export default function App() {
           >
             <Shuffle size={15} weight="duotone" />
             <span>Seed</span>
+          </button>
+
+          <button
+            type="button"
+            className="dock-btn icon-only"
+            onClick={handleSmartMutate}
+            title="Smart Mutate Variation"
+          >
+            <Sparkle size={15} weight="duotone" />
           </button>
 
           <button
@@ -918,6 +942,14 @@ export default function App() {
                         onChange={(v) => updateParam('dryRatio', v)}
                       />
                       <GlassSlider
+                        label="Snow / Frost"
+                        value={params.snowAmount}
+                        min={0}
+                        max={1}
+                        step={0.02}
+                        onChange={(v) => updateParam('snowAmount', v)}
+                      />
+                      <GlassSlider
                         label="Wind Lean"
                         value={params.windLean}
                         min={0}
@@ -962,6 +994,14 @@ export default function App() {
                             max={0.35}
                             step={0.01}
                             onChange={(v) => updateParam('flowerSize', v)}
+                          />
+                          <GlassSlider
+                            label="Petals"
+                            value={params.flowerPetals}
+                            min={4}
+                            max={12}
+                            step={1}
+                            onChange={(v) => updateParam('flowerPetals', v)}
                           />
                           <GlassColor
                             label="Petal"
@@ -1120,6 +1160,21 @@ export default function App() {
                         step={0.02}
                         onChange={(v) => updateParam('sssStrength', v)}
                       />
+                      <GlassSlider
+                        label="Emissive"
+                        value={params.emissiveStrength}
+                        min={0}
+                        max={2.0}
+                        step={0.05}
+                        onChange={(v) => updateParam('emissiveStrength', v)}
+                      />
+                      {params.emissiveStrength > 0 && (
+                        <GlassColor
+                          label="Glow Color"
+                          value={params.emissiveColor}
+                          onChange={(v) => updateParam('emissiveColor', v)}
+                        />
+                      )}
                     </GlassSection>
 
                     <GlassSection

@@ -491,7 +491,8 @@ function appendFlower(
   aoStrength: number,
   windPhase: number,
   rng: () => number,
-  lod: LodLevel
+  lod: LodLevel,
+  petalCountInput = 7
 ) {
   const segs = lod === 2 ? 4 : 6;
   const pts: THREE.Vector3[] = [];
@@ -569,11 +570,12 @@ function appendFlower(
   const tipPetalCol = basePetalCol.clone().lerp(new THREE.Color(0xffffff), 0.16);
   const tmpC = new THREE.Color();
 
+  const pCount = Math.max(4, Math.min(12, Math.round(petalCountInput)));
   const layers = lod === 2
-    ? [{ count: 6, scale: 1.0, lift: 0.22, offset: 0 }]
+    ? [{ count: Math.min(6, pCount), scale: 1.0, lift: 0.22, offset: 0 }]
     : [
-        { count: 7, scale: 1.0, lift: 0.16, offset: 0 },
-        { count: 7, scale: 0.78, lift: 0.34, offset: Math.PI / 7 },
+        { count: pCount, scale: 1.0, lift: 0.16, offset: 0 },
+        { count: pCount, scale: 0.78, lift: 0.34, offset: Math.PI / pCount },
       ];
 
   const pSegs = lod === 2 ? 2 : 4;
@@ -2056,7 +2058,8 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
         params.aoStrength,
         rng() * Math.PI * 2,
         rng,
-        lod
+        lod,
+        params.flowerPetals
       );
     }
   }
@@ -2075,6 +2078,27 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
         pos[i] += lx * bend;
         pos[i + 2] += lz * bend;
         pos[i + 1] = Math.max(0, pos[i + 1] - bend * bend * 0.18);
+      }
+    }
+  }
+
+  // Optional Snow / Frost dusting baked into upper vertex colors (exports cleanly to GLB/OBJ/PLY)
+  if (params.snowAmount > 0.005) {
+    const snowR = 0.93;
+    const snowG = 0.96;
+    const snowB = 1.0;
+    const maxY = Math.max(0.25, effHeight);
+    for (const b of [foliageBuilder, stemBuilder, flowerBuilder]) {
+      const pos = b.positions;
+      const col = b.colors;
+      for (let i = 0; i < pos.length; i += 3) {
+        const hFrac = Math.min(1, Math.max(0, pos[i + 1] / maxY));
+        const frost = Math.min(1, Math.pow(hFrac, 1.35) * params.snowAmount * 1.35);
+        if (frost > 0.01) {
+          col[i] = col[i] + (snowR - col[i]) * frost;
+          col[i + 1] = col[i + 1] + (snowG - col[i + 1]) * frost;
+          col[i + 2] = col[i + 2] + (snowB - col[i + 2]) * frost;
+        }
       }
     }
   }
@@ -2121,6 +2145,8 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
       roughnessMap: foliageRoughness,
       roughness: params.roughness,
       metalness: params.metalness,
+      emissive: new THREE.Color(params.emissiveColor),
+      emissiveIntensity: params.emissiveStrength,
       envMapIntensity: 0.85,
       alphaTest: params.customAlbedoUrl && params.customAlphaCutout ? 0.45 : 0,
       side: THREE.DoubleSide,
@@ -2164,6 +2190,8 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
       vertexColors: true,
       roughness: 0.42,
       metalness: 0.01,
+      emissive: new THREE.Color(params.emissiveColor),
+      emissiveIntensity: params.emissiveStrength * 0.85,
       envMapIntensity: 0.75,
       side: THREE.DoubleSide,
     });
