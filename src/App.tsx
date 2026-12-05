@@ -233,15 +233,19 @@ export default function App() {
     const order = [
       'Grass',
       'Reeds & Grains',
+      'Bamboo',
       'Ferns',
+      'Palms & Cycads',
       'Broadleaf',
       'Bushes & Shrubs',
+      'Berries & Fruits',
       'Vines',
       'Flowers',
       'Succulents',
       'Cacti',
       'Moss & Fungi',
       'Water & Aquatic',
+      'Swamp & Wetland',
       'Crops & Herbs',
       'Winter & Alpine',
       'Sci-Fi & Alien',
@@ -728,9 +732,12 @@ export default function App() {
                         options={[
                           { label: 'Grass Blades', value: 'grass' },
                           { label: 'Marsh / Reed', value: 'reed' },
+                          { label: 'Bamboo Culm', value: 'bamboo' },
                           { label: 'Fern / Frond', value: 'fern' },
+                          { label: 'Palm / Cycad', value: 'palm' },
                           { label: 'Broadleaf', value: 'broadleaf' },
                           { label: 'Woody Bush', value: 'bush' },
+                          { label: 'Berry Bush', value: 'berry' },
                           { label: 'Trailing Vine', value: 'vine' },
                           { label: 'Moss Mound', value: 'moss' },
                           { label: 'Forest Fungi', value: 'mushroom' },
@@ -880,8 +887,11 @@ export default function App() {
                     </GlassSection>
 
                     {(params.archetype === 'fern' ||
+                      params.archetype === 'palm' ||
                       params.archetype === 'broadleaf' ||
                       params.archetype === 'bush' ||
+                      params.archetype === 'berry' ||
+                      params.archetype === 'bamboo' ||
                       params.archetype === 'vine' ||
                       params.archetype === 'cactus') && (
                       <GlassSection
@@ -890,7 +900,10 @@ export default function App() {
                         defaultOpen={false}
                       >
                         {(params.archetype === 'fern' ||
+                          params.archetype === 'palm' ||
                           params.archetype === 'bush' ||
+                          params.archetype === 'berry' ||
+                          params.archetype === 'bamboo' ||
                           params.archetype === 'vine') && (
                           <GlassSlider
                             label={

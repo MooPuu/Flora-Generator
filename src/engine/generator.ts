@@ -2029,6 +2029,308 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
         stemBuilder.addTri(gillCenter, gillRim[(s + 1) % capSlices], gillRim[s]);
       }
     }
+  } else if (params.archetype === 'palm') {
+    // Palms & Cycads: ringed woody trunk(s) -> sweeping radial crown of pinnate fronds
+    const trunkCount = Math.max(1, Math.min(4, Math.round(count / 6)));
+    const frondsPerCrown = Math.max(6, Math.round((count / trunkCount) * 1.1));
+    const leafletSegs = Math.max(2, Math.round(segments * 0.45));
+    const pairs = Math.max(5, Math.round(params.leafPairs * (lod === 2 ? 0.6 : 1)));
+
+    for (let tr = 0; tr < trunkCount; tr++) {
+      const [rx, rz] =
+        tr === 0
+          ? [0, 0]
+          : sampleRootPosition(rng, params.patchShape, params.spreadRadius * 0.5, 0.7, tr, trunkCount);
+      const trunkH = Math.max(0.22, effHeight * Math.max(0.18, params.stemHeight) * (tr === 0 ? 1.0 : 0.75 + rng() * 0.25));
+      const leanYaw = rng() * Math.PI * 2;
+      const tSegs = 6;
+      const tPts: THREE.Vector3[] = [];
+      let tx = rx;
+      let ty = 0;
+      let tz = rz;
+      for (let s = 0; s <= tSegs; s++) {
+        const f = s / tSegs;
+        const bend = 0.08 + 0.16 * f;
+        if (s > 0) {
+          tx += Math.cos(leanYaw) * Math.sin(bend) * (trunkH / tSegs);
+          ty += Math.cos(bend) * (trunkH / tSegs);
+          tz += Math.sin(leanYaw) * Math.sin(bend) * (trunkH / tSegs);
+        }
+        tPts.push(new THREE.Vector3(tx, ty, tz));
+      }
+      const windPhase = rng() * Math.PI * 2;
+      appendStemTube(
+        stemBuilder,
+        tPts,
+        Math.max(0.06, effWidth * 1.45),
+        Math.max(0.04, effWidth * 0.95),
+        lod === 2 ? 6 : 9,
+        stemCol,
+        params.aoStrength,
+        windPhase
+      );
+
+      const crown = tPts[tPts.length - 1];
+      const goldenAngle = 2.39996323;
+      for (let f = 0; f < frondsPerCrown; f++) {
+        const layer = f / Math.max(1, frondsPerCrown - 1);
+        const yaw = f * goldenAngle + (rng() - 0.5) * 0.22;
+        const frondLen = effHeight * (0.58 + layer * 0.32) * (0.9 + rng() * 0.2);
+        const tilt = (0.24 + layer * 0.72) * params.tiltSpread;
+        const fDroop = effDroop * (0.85 + rng() * 0.3);
+        const cosY = Math.cos(yaw);
+        const sinY = Math.sin(yaw);
+
+        const spinePts: THREE.Vector3[] = [];
+        let sx = crown.x;
+        let sy = crown.y;
+        let sz = crown.z;
+        const step = frondLen / segments;
+        for (let s = 0; s <= segments; s++) {
+          const st = s / segments;
+          const p = tilt + fDroop * Math.pow(st, 1.45) + params.curl * Math.pow(st, 2.5);
+          if (s > 0) {
+            sx += cosY * Math.sin(p) * step;
+            sy += Math.cos(p) * step;
+            sz += sinY * Math.sin(p) * step;
+          }
+          spinePts.push(new THREE.Vector3(sx, sy, sz));
+        }
+        appendStemTube(stemBuilder, spinePts, 0.018, 0.004, 4, stemCol, params.aoStrength * 0.4, windPhase);
+
+        const hueJ = (rng() - 0.5) * params.colorVariation * 0.28;
+        const satJ = (rng() - 0.5) * params.colorVariation * 0.35;
+        const litJ = (rng() - 0.5) * params.colorVariation * 0.3;
+
+        for (let p = 0; p < pairs; p++) {
+          const frac = 0.14 + ((p + 0.5) / pairs) * 0.84;
+          const fIdx = Math.min(segments - 1, Math.floor(frac * segments));
+          const attach = new THREE.Vector3().lerpVectors(spinePts[fIdx], spinePts[fIdx + 1], frac * segments - fIdx);
+          const env = Math.sin(Math.pow((p + 0.5) / (pairs + 0.5), 0.7) * Math.PI);
+          const lLen = frondLen * 0.3 * params.leafSize * (0.35 + env * 0.85);
+          const lW = lLen * 0.18;
+
+          for (const side of [-1, 1]) {
+            appendBlade(
+              foliageBuilder,
+              attach,
+              yaw + side * (Math.PI * 0.38 - frac * 0.18),
+              Math.PI * 0.32 + frac * 0.24,
+              lLen,
+              lW,
+              0.92,
+              leafletSegs,
+              0.42 + fDroop * 0.18,
+              0.15,
+              side * 0.25,
+              params.vFold,
+              baseCol,
+              midCol,
+              tipCol,
+              hueJ,
+              satJ,
+              litJ,
+              params.aoStrength * 0.35,
+              windPhase,
+              { widthCols: 3 }
+            );
+          }
+        }
+      }
+    }
+  } else if (params.archetype === 'berry') {
+    // Berry & Fruit Shrub: woody branching bush laden with glossy 3D spherical berry clusters
+    const berryCol = new THREE.Color(params.flowerColor);
+    const berryHi = berryCol.clone().lerp(new THREE.Color(0xffffff), 0.28);
+    const leafSegs = Math.max(2, Math.round(segments * 0.45));
+    const leavesPerTwig = Math.max(3, Math.round(params.leafPairs * (lod === 2 ? 0.55 : 1)));
+
+    const appendBerrySphere = (center: THREE.Vector3, rad: number, ww: number, wp: number) => {
+      const slices = lod === 2 ? 5 : 7;
+      const topIdx = flowerBuilder.addVertex(center.x, center.y + rad, center.z, 0.5, 1, berryHi.r, berryHi.g, berryHi.b, ww, wp);
+      const botIdx = flowerBuilder.addVertex(center.x, center.y - rad, center.z, 0.5, 0, berryCol.r * 0.72, berryCol.g * 0.72, berryCol.b * 0.72, ww, wp);
+      const upper: number[] = [];
+      const lower: number[] = [];
+      for (let s = 0; s < slices; s++) {
+        const a = (s / slices) * Math.PI * 2;
+        const ca = Math.cos(a) * rad * 0.86;
+        const sa = Math.sin(a) * rad * 0.86;
+        upper.push(flowerBuilder.addVertex(center.x + ca, center.y + rad * 0.38, center.z + sa, s / slices, 0.7, berryHi.r * 0.94, berryHi.g * 0.94, berryHi.b * 0.94, ww, wp));
+        lower.push(flowerBuilder.addVertex(center.x + ca, center.y - rad * 0.38, center.z + sa, s / slices, 0.3, berryCol.r * 0.88, berryCol.g * 0.88, berryCol.b * 0.88, ww, wp));
+      }
+      for (let s = 0; s < slices; s++) {
+        const sn = (s + 1) % slices;
+        flowerBuilder.addTri(upper[s], upper[sn], topIdx);
+        flowerBuilder.addQuad(lower[s], lower[sn], upper[sn], upper[s]);
+        flowerBuilder.addTri(lower[sn], lower[s], botIdx);
+      }
+    };
+
+    for (let i = 0; i < count; i++) {
+      const [rx, rz] = sampleRootPosition(rng, params.patchShape, params.spreadRadius * 0.7, params.clumpTightness, i, count);
+      const yaw = (i / count) * Math.PI * 2 + (rng() - 0.5) * 0.6;
+      const layerFrac = i / Math.max(1, count - 1);
+      const branchLen = Math.max(0.28, effHeight * (0.65 + layerFrac * 0.42) * (1 - params.heightVariance * 0.4 + rng() * params.heightVariance * 0.8));
+      const tilt = (0.14 + layerFrac * 0.68) * params.tiltSpread;
+      const windPhase = rng() * Math.PI * 2;
+      const isDry = rng() < params.dryRatio;
+
+      const bSegs = 5;
+      const pts: THREE.Vector3[] = [];
+      let bx = rx;
+      let by = 0;
+      let bz = rz;
+      for (let s = 0; s <= bSegs; s++) {
+        const t = s / bSegs;
+        const p = tilt + effDroop * 0.48 * t * t;
+        if (s > 0) {
+          bx += Math.cos(yaw) * Math.sin(p) * (branchLen / bSegs);
+          by += Math.cos(p) * (branchLen / bSegs);
+          bz += Math.sin(yaw) * Math.sin(p) * (branchLen / bSegs);
+        }
+        pts.push(new THREE.Vector3(bx, by, bz));
+      }
+      appendStemTube(stemBuilder, pts, 0.014, 0.0045, 4, stemCol, params.aoStrength, windPhase);
+
+      const hueJ = (rng() - 0.5) * params.colorVariation * 0.3;
+      const satJ = (rng() - 0.5) * params.colorVariation * 0.4;
+      const litJ = (rng() - 0.5) * params.colorVariation * 0.32;
+
+      for (let l = 0; l < leavesPerTwig; l++) {
+        const frac = 0.28 + (l / Math.max(1, leavesPerTwig - 1)) * 0.72;
+        const fIdx = frac * (pts.length - 1);
+        const i0 = Math.min(pts.length - 2, Math.floor(fIdx));
+        const attach = new THREE.Vector3().lerpVectors(pts[i0], pts[i0 + 1], fIdx - i0);
+        const lLen = 0.16 * params.leafSize * (0.8 + rng() * 0.4);
+        appendBlade(
+          foliageBuilder,
+          attach,
+          yaw + l * 2.39996,
+          0.45 + rng() * 0.65,
+          lLen,
+          lLen * 0.58,
+          0.7,
+          leafSegs,
+          0.35,
+          0.18,
+          (rng() - 0.5) * 0.4,
+          params.vFold,
+          isDry ? dryBaseCol : baseCol,
+          isDry ? dryMidCol : midCol,
+          isDry ? dryTipCol : tipCol,
+          hueJ,
+          satJ,
+          litJ,
+          params.aoStrength * 0.45,
+          windPhase,
+          { widthProfile: (t) => Math.sin(Math.pow(t, 0.62) * Math.PI), widthCols: 3 }
+        );
+
+        // Cluster of 2–3 glossy berries tucked beside upper leaves
+        if (frac > 0.52 && l % 2 === 0) {
+          const bRad = Math.max(0.018, params.flowerSize * 0.24);
+          const ww = Math.pow(Math.max(0, attach.y), 1.35);
+          for (let b = 0; b < 3; b++) {
+            const ba = b * 2.1 + yaw;
+            appendBerrySphere(
+              new THREE.Vector3(
+                attach.x + Math.cos(ba) * bRad * 1.4,
+                attach.y - bRad * 0.4 + (b === 0 ? bRad * 0.5 : 0),
+                attach.z + Math.sin(ba) * bRad * 1.4
+              ),
+              bRad * (0.85 + rng() * 0.3),
+              ww,
+              windPhase
+            );
+          }
+        }
+      }
+    }
+  } else if (params.archetype === 'bamboo') {
+    // Segmented hollow-look Bamboo culms with visible nodal rings + upper feathery leaf fans
+    const culmSegs = Math.max(6, segments);
+    const leafFanCount = Math.max(3, Math.round(params.leafPairs * 0.65));
+
+    for (let i = 0; i < count; i++) {
+      const [rx, rz] = sampleRootPosition(rng, params.patchShape, params.spreadRadius, params.clumpTightness, i, count);
+      const culmH = Math.max(0.6, effHeight * (0.72 + rng() * (0.35 + params.heightVariance * 0.4)));
+      const yaw = rng() * Math.PI * 2;
+      const tilt = (0.02 + rng() * 0.14) * params.tiltSpread;
+      const windPhase = rng() * Math.PI * 2;
+      const baseR = Math.max(0.018, effWidth * (0.65 + rng() * 0.45));
+
+      const pts: THREE.Vector3[] = [];
+      let cx = rx;
+      let cy = 0;
+      let cz = rz;
+      const step = culmH / culmSegs;
+      for (let s = 0; s <= culmSegs; s++) {
+        const t = s / culmSegs;
+        const p = tilt + effDroop * 0.28 * t * t;
+        if (s > 0) {
+          cx += Math.cos(yaw) * Math.sin(p) * step;
+          cy += Math.cos(p) * step;
+          cz += Math.sin(yaw) * Math.sin(p) * step;
+        }
+        pts.push(new THREE.Vector3(cx, cy, cz));
+      }
+
+      // Main segmented culm
+      appendStemTube(stemBuilder, pts, baseR, baseR * 0.35, lod === 2 ? 5 : 8, stemCol, params.aoStrength, windPhase);
+
+      // Raised bamboo nodal rings + feathery leaf fans at upper nodes
+      const nodeRingCol = stemCol.clone().multiplyScalar(0.75);
+      for (let s = 1; s < culmSegs; s++) {
+        const frac = s / culmSegs;
+        const p = pts[s];
+        const nr = baseR * (1 - frac * 0.62) * 1.18;
+        appendStemTube(
+          stemBuilder,
+          [new THREE.Vector3(p.x, p.y - 0.012, p.z), new THREE.Vector3(p.x, p.y + 0.012, p.z)],
+          nr,
+          nr,
+          lod === 2 ? 5 : 8,
+          nodeRingCol,
+          params.aoStrength * 0.4,
+          windPhase
+        );
+
+        if (frac >= Math.max(0.28, params.stemHeight)) {
+          const twigYaw = yaw + s * 2.2 + (rng() - 0.5) * 0.4;
+          const hueJ = (rng() - 0.5) * params.colorVariation * 0.3;
+          const satJ = (rng() - 0.5) * params.colorVariation * 0.35;
+          const litJ = (rng() - 0.5) * params.colorVariation * 0.3;
+
+          for (let lf = 0; lf < leafFanCount; lf++) {
+            const fanSpread = ((lf / Math.max(1, leafFanCount - 1)) - 0.5) * 1.35;
+            const lLen = 0.24 * params.leafSize * (0.75 + rng() * 0.45);
+            appendBlade(
+              foliageBuilder,
+              p,
+              twigYaw + fanSpread,
+              0.55 + rng() * 0.55,
+              lLen,
+              lLen * 0.22,
+              0.92,
+              3,
+              0.48 + effDroop * 0.2,
+              0.16,
+              fanSpread * 0.3,
+              params.vFold,
+              baseCol,
+              midCol,
+              tipCol,
+              hueJ,
+              satJ,
+              litJ,
+              params.aoStrength * 0.35,
+              windPhase,
+              { widthCols: 3 }
+            );
+          }
+        }
+      }
+    }
   }
 
   // Sculpted 3D Flowers layer

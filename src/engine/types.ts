@@ -9,7 +9,10 @@ export type PlantArchetype =
   | 'cactus'
   | 'moss'
   | 'aquatic'
-  | 'mushroom';
+  | 'mushroom'
+  | 'palm'
+  | 'berry'
+  | 'bamboo';
 export type PatchShape = 'clump' | 'circle' | 'square' | 'ring';
 export type TextureStyle = 'smooth' | 'ribbed' | 'veined' | 'serrated' | 'bark' | 'moss';
 export type TextureResolution = 256 | 512 | 1024 | 2048;
@@ -118,15 +121,19 @@ export interface MeshStats {
 export type PresetCategory =
   | 'Grass'
   | 'Reeds & Grains'
+  | 'Bamboo'
   | 'Ferns'
+  | 'Palms & Cycads'
   | 'Broadleaf'
   | 'Bushes & Shrubs'
+  | 'Berries & Fruits'
   | 'Vines'
   | 'Flowers'
   | 'Succulents'
   | 'Cacti'
   | 'Moss & Fungi'
   | 'Water & Aquatic'
+  | 'Swamp & Wetland'
   | 'Crops & Herbs'
   | 'Winter & Alpine'
   | 'Sci-Fi & Alien';
