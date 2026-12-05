@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Flora Generator — Procedural 3D Plant &amp; Grass Studio</title>
+    <meta
+      name="description"
+      content="Lightweight procedural 3D plant and grass generator with Liquid Glass UI, 1K/2K procedural PBR textures, custom maps, and game-ready GLB/OBJ export."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+        --radius-xl: 24px;
+        --radius-lg: 18px;
+        --radius-md: 13px;
+        --radius-pill: 999px;
+      }
+
+      [data-theme='dark'] {
+        --bg: #080d11;
+        --bg-glow-1: rgba(34, 197, 94, 0.16);
+        --bg-glow-2: rgba(56, 189, 248, 0.12);
+        --glass: linear-gradient(145deg, rgba(28, 39, 48, 0.64), rgba(14, 21, 27, 0.56));
+        --glass-card: rgba(255, 255, 255, 0.045);
+        --glass-hover: rgba(255, 255, 255, 0.09);
+        --border: rgba(255, 255, 255, 0.14);
+        --border-soft: rgba(255, 255, 255, 0.08);
+        --shadow: 0 22px 50px -14px rgba(0, 0, 0, 0.65), inset 0 1px 0.5px rgba(255, 255, 255, 0.24);
+        --text: #f1f5f9;
+        --text-dim: rgba(226, 236, 244, 0.72);
+        --text-muted: rgba(203, 218, 230, 0.5);
+        --accent: #4ade80;
+        --accent-strong: #22c55e;
+        --accent-text: #052110;
+        --accent-soft: rgba(74, 222, 128, 0.15);
+        --accent-glow: rgba(74, 222, 128, 0.3);
+        --code-bg: rgba(0, 0, 0, 0.38);
+      }
+
+      [data-theme='light'] {
+        --bg: #e7eef3;
+        --bg-glow-1: rgba(22, 163, 74, 0.16);
+        --bg-glow-2: rgba(14, 165, 233, 0.14);
+        --glass: linear-gradient(145deg, rgba(255, 255, 255, 0.74), rgba(242, 248, 252, 0.62));
+        --glass-card: rgba(255, 255, 255, 0.56);
+        --glass-hover: rgba(15, 28, 36, 0.07);
+        --border: rgba(255, 255, 255, 0.85);
+        --border-soft: rgba(15, 28, 36, 0.1);
+        --shadow: 0 20px 44px -14px rgba(20, 42, 58, 0.18), inset 0 1px 0.5px rgba(255, 255, 255, 0.96);
+        --text: #0f1f26;
+        --text-dim: rgba(15, 31, 38, 0.74);
+        --text-muted: rgba(15, 31, 38, 0.52);
+        --accent: #16a34a;
+        --accent-strong: #15803d;
+        --accent-text: #ffffff;
+        --accent-soft: rgba(22, 163, 74, 0.14);
+        --accent-glow: rgba(22, 163, 74, 0.24);
+        --code-bg: rgba(15, 31, 38, 0.06);
+      }
+
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      html { scroll-behavior: smooth; }
+      body {
+        font-family: var(--font-sans);
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        overflow-x: hidden;
+        background-image:
+          radial-gradient(circle at 16% 12%, var(--bg-glow-1), transparent 42%),
+          radial-gradient(circle at 86% 24%, var(--bg-glow-2), transparent 44%),
+          radial-gradient(circle at 50% 88%, var(--bg-glow-1), transparent 48%);
+        background-attachment: fixed;
+      }
+
+      .glass {
+        background: var(--glass);
+        backdrop-filter: blur(26px) saturate(185%);
+        -webkit-backdrop-filter: blur(26px) saturate(185%);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow);
+      }
+
+      .container {
+        width: min(1120px, 100%);
+        margin: 0 auto;
+        padding: 0 22px;
+      }
+
+      /* Navbar */
+      .nav-wrap {
+        position: sticky;
+        top: 14px;
+        z-index: 50;
+        padding: 0 18px;
+      }
+      .navbar {
+        width: min(1120px, 100%);
+        margin: 0 auto;
+        border-radius: var(--radius-pill);
+        padding: 8px 12px 8px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: var(--text);
+        font-weight: 800;
+        font-size: 15px;
+        letter-spacing: -0.02em;
+      }
+      .brand-dot {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--accent-soft);
+        border: 1px solid var(--accent-glow);
+        color: var(--accent);
+        display: grid;
+        place-items: center;
+        font-size: 16px;
+      }
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .nav-links a {
+        text-decoration: none;
+        color: var(--text-dim);
+        font-size: 13px;
+        font-weight: 600;
+        padding: 7px 12px;
+        border-radius: var(--radius-pill);
+        transition: all 150ms ease;
+      }
+      .nav-links a:hover {
+        background: var(--glass-hover);
+        color: var(--text);
+      }
+      .nav-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* Buttons */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: var(--radius-pill);
+        border: 1px solid var(--border-soft);
+        background: var(--glass-card);
+        color: var(--text);
+        text-decoration: none;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 160ms ease;
+      }
+      .btn:hover { background: var(--glass-hover); transform: translateY(-1px); }
+      .btn.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-text);
+        box-shadow: 0 8px 24px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      }
+      .btn.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+      .btn.sm { padding: 7px 13px; font-size: 12px; }
+      .btn.icon { width: 34px; height: 34px; padding: 0; }
+
+      /* Hero */
+      .hero {
+        padding: 72px 0 42px;
+        text-align: center;
+      }
+      .hero-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: var(--radius-pill);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--accent);
+        margin-bottom: 20px;
+      }
+      .hero h1 {
+        font-size: clamp(36px, 6vw, 62px);
+        font-weight: 800;
+        letter-spacing: -0.04em;
+        line-height: 1.05;
+        margin-bottom: 16px;
+      }
+      .hero h1 span {
+        background: linear-gradient(135deg, var(--accent), #38bdf8);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .hero p {
+        max-width: 660px;
+        margin: 0 auto 28px;
+        font-size: 16px;
+        line-height: 1.65;
+        color: var(--text-dim);
+      }
+      .hero-cta {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+        margin-bottom: 38px;
+      }
+
+      /* Live Demo Embed Frame */
+      .demo-frame {
+        border-radius: var(--radius-xl);
+        overflow: hidden;
+        padding: 10px;
+      }
+      .demo-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 10px 10px;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      .demo-dots { display: flex; gap: 6px; }
+      .demo-dots span {
+        width: 10px; height: 10px; border-radius: 50%;
+        background: var(--border);
+      }
+      .demo-iframe-wrap {
+        position: relative;
+        width: 100%;
+        height: min(68vh, 580px);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        border: 1px solid var(--border-soft);
+        background: #0b1015;
+      }
+      .demo-iframe-wrap iframe {
+        width: 100%;
+        height: 100%;
+        border: none;
+        display: block;
+      }
+
+      /* Sections */
+      section { padding: 56px 0; }
+      .section-head {
+        text-align: center;
+        max-width: 640px;
+        margin: 0 auto 34px;
+      }
+      .section-head h2 {
+        font-size: clamp(26px, 4vw, 36px);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        margin-bottom: 10px;
+      }
+      .section-head p {
+        font-size: 14.5px;
+        color: var(--text-dim);
+        line-height: 1.6;
+      }
+
+      /* Feature Navigator Tabs */
+      .tab-bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+        padding: 5px;
+        border-radius: var(--radius-pill);
+        width: fit-content;
+        margin: 0 auto 26px;
+      }
+      .tab-btn {
+        padding: 8px 18px;
+        border-radius: var(--radius-pill);
+        border: none;
+        background: transparent;
+        color: var(--text-dim);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 150ms ease;
+      }
+      .tab-btn.active {
+        background: var(--accent);
+        color: var(--accent-text);
+        box-shadow: 0 4px 14px var(--accent-glow);
+      }
+
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 16px;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 18px;
+      }
+      .card {
+        border-radius: var(--radius-lg);
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .card-tag {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--accent);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .card h3 {
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .card p {
+        font-size: 13.5px;
+        line-height: 1.6;
+        color: var(--text-dim);
+      }
+
+      /* Preset Pills */
+      .preset-pills {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 18px;
+      }
+      .preset-pill {
+        padding: 7px 14px;
+        border-radius: var(--radius-pill);
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--text-dim);
+        border: 1px solid var(--border-soft);
+        background: var(--glass-card);
+      }
+
+      /* Download Cards */
+      .dl-card {
+        border-radius: var(--radius-xl);
+        padding: 26px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .dl-meta {
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        color: var(--text-muted);
+      }
+
+      footer {
+        padding: 32px 0 48px;
+        text-align: center;
+        font-size: 12.5px;
+        color: var(--text-muted);
+      }
+      footer a { color: var(--accent); text-decoration: none; }
+
+      @media (max-width: 760px) {
+        .nav-links { display: none; }
+        .demo-iframe-wrap { height: 420px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="nav-wrap">
+      <nav class="navbar glass">
+        <a href="#top" class="brand">
+          <span class="brand-dot">🌿</span>
+          <span>Flora Generator</span>
+        </a>
+        <div class="nav-links">
+          <a href="#demo">Live Demo</a>
+          <a href="#features">Features</a>
+          <a href="#engines">Engines</a>
+          <a href="#download">Download</a>
+        </div>
+        <div class="nav-actions">
+          <button class="btn icon" id="themeToggle" title="Toggle Light / Dark Theme" aria-label="Toggle Theme">☀️</button>
+          <a class="btn sm" href="https://github.com/MooPuu/Flora-Generator" target="_blank" rel="noreferrer">GitHub</a>
+          <a class="btn primary sm" href="./app/">Open Web App →</a>
+        </div>
+      </nav>
+    </div>
+
+    <main id="top" class="container">
+      <!-- Hero -->
+      <header class="hero">
+        <div class="hero-badge glass">Tauri v2 Native Desktop · Live WebGL Demo · MIT FOSS</div>
+        <h1>Procedural <span>3D Plants &amp; Grass</span> in Milliseconds</h1>
+        <p>
+          Create lush grass clumps, arching ferns, sculpted broadleaf foliage, succulents, and wildflowers with a compact
+          Liquid Glass UI, 1K/2K procedural PBR textures, custom map uploads, and 1-click GLB/OBJ export for Blender,
+          Unity, Unreal 5, Godot 4, and Three.js.
+        </p>
+        <div class="hero-cta">
+          <a class="btn primary" href="./app/">Launch Fullscreen Web Demo</a>
+          <a class="btn" href="#download">Download Windows .EXE</a>
+          <a class="btn" href="https://github.com/MooPuu/Flora-Generator/blob/main/ASSET_SETUP_GUIDE.md" target="_blank" rel="noreferrer">Engine Setup Guide</a>
+        </div>
+
+        <!-- Interactive Live Demo Preview -->
+        <div id="demo" class="demo-frame glass">
+          <div class="demo-bar">
+            <div class="demo-dots"><span></span><span></span><span></span></div>
+            <span>Interactive 3D Live Demo — Drag to orbit, scroll to zoom</span>
+            <a class="btn sm" href="./app/" target="_blank" rel="noreferrer">Fullscreen ↗</a>
+          </div>
+          <div class="demo-iframe-wrap">
+            <iframe src="./app/" title="Flora Generator Live Web Demo" loading="lazy"></iframe>
+          </div>
+        </div>
+      </header>
+
+      <!-- Interactive Feature Navigator -->
+      <section id="features">
+        <div class="section-head">
+          <h2>Explore Every Tool &amp; Control</h2>
+          <p>Navigate all four compact inspector tabs built into Flora Generator.</p>
+        </div>
+
+        <div class="tab-bar glass" role="tablist">
+          <button class="tab-btn active" data-tab="plant">Plant &amp; Geometry</button>
+          <button class="tab-btn" data-tab="look">Look &amp; Textures</button>
+          <button class="tab-btn" data-tab="scene">Scene &amp; Wind</button>
+          <button class="tab-btn" data-tab="export">Export &amp; LODs</button>
+        </div>
+
+        <div id="tab-panels" class="grid-3"></div>
+
+        <div class="preset-pills" aria-label="Included Botanical Presets">
+          <span class="preset-pill">Meadow Grass</span>
+          <span class="preset-pill">Tall Prairie</span>
+          <span class="preset-pill">Fountain Grass</span>
+          <span class="preset-pill">Golden Wheat</span>
+          <span class="preset-pill">Boston Fern</span>
+          <span class="preset-pill">Tropical Frond</span>
+          <span class="preset-pill">Autumn Bracken</span>
+          <span class="preset-pill">Broadleaf Monstera</span>
+          <span class="preset-pill">Hosta Rosette</span>
+          <span class="preset-pill">Garden Bush</span>
+          <span class="preset-pill">Bamboo Shoot</span>
+          <span class="preset-pill">Wildflower Patch</span>
+          <span class="preset-pill">Lavender Cluster</span>
+          <span class="preset-pill">Agave Succulent</span>
+        </div>
+      </section>
+
+      <!-- Game Engine Integration -->
+      <section id="engines">
+        <div class="section-head">
+          <h2>Ready for Your 3D Pipeline</h2>
+          <p>Clean Y-up meshes centered at origin (0, 0, 0) with embedded vertex colors, UVs, and PBR maps.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card glass">
+            <span class="card-tag">Blender 3.6 / 4.x</span>
+            <h3>Instant GLB + Geometry Nodes</h3>
+            <p>Import <code>.glb</code> directly with linked <code>COLOR_0</code> vertex attributes, mix Translucent BSDF for backlit leaves, and scatter LOD1/LOD2 collections across terrain.</p>
+          </div>
+          <div class="card glass">
+            <span class="card-tag">Unity URP / HDRP</span>
+            <h3>glTFast + LODGroup Ready</h3>
+            <p>Drop exported <code>.glb</code> files via <code>com.unity.cloud.gltfast</code>, enable Double-Sided &amp; GPU Instancing, and batch-export Full/LOD1/LOD2 for instant LODGroups.</p>
+          </div>
+          <div class="card glass">
+            <span class="card-tag">Unreal Engine 5</span>
+            <h3>100× cm Scale + Two-Sided Foliage</h3>
+            <p>Switch Export Scale to <code>100×</code> for native UE5 centimeters, connect Vertex Color + Subsurface Color, and paint dense fields with UE5 Foliage Mode.</p>
+          </div>
+          <div class="card glass">
+            <span class="card-tag">Godot 4</span>
+            <h3>Zero-Config glTF + MultiMesh</h3>
+            <p>Drop <code>.glb</code> straight into <code>res://</code> with automatic vertex colors and textures. Instance thousands of tufts in 1 draw call using <code>MultiMeshInstance3D</code>.</p>
+          </div>
+          <div class="card glass">
+            <span class="card-tag">Three.js / WebGL</span>
+            <h3>GLTFLoader + InstancedMesh</h3>
+            <p>Load binary glTF 2.0 assets with zero external texture fetches and render massive wind-swept meadows at 60 FPS with <code>THREE.InstancedMesh</code>.</p>
+          </div>
+          <div class="card glass">
+            <span class="card-tag">2D &amp; UI Assets</span>
+            <h3>Transparent PNG Snapshots</h3>
+            <p>Snap clean transparent renders from 3/4, Front, Top, or Low camera angles for billboard cards, inventory icons, and concept art.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Download Section -->
+      <section id="download">
+        <div class="section-head">
+          <h2>Download Flora Generator</h2>
+          <p>Ultra-lightweight native Windows x64 builds powered by Tauri v2 — or run right in your browser.</p>
+        </div>
+        <div class="grid-2">
+          <div class="dl-card glass">
+            <span class="card-tag">Windows x64 Installer</span>
+            <h3>Flora Generator Setup (.exe)</h3>
+            <p>Standard NSIS Windows installer with Start Menu shortcut, Desktop icon option, and clean uninstaller.</p>
+            <span class="dl-meta">Flora-Generator-1.0.0-Setup.exe · Tauri v2 Native</span>
+            <div>
+              <a class="btn primary" href="https://github.com/MooPuu/Flora-Generator/releases/latest/download/Flora-Generator-1.0.0-Setup.exe">
+                Download Setup .EXE
+              </a>
+            </div>
+          </div>
+          <div class="dl-card glass">
+            <span class="card-tag">Zero-Install Single Binary</span>
+            <h3>Flora Generator Portable (.exe)</h3>
+            <p>Single self-contained executable you can run from any folder or USB drive with zero installation.</p>
+            <span class="dl-meta">Flora-Generator-1.0.0-Portable.exe · Tauri v2 Native</span>
+            <div>
+              <a class="btn primary" href="https://github.com/MooPuu/Flora-Generator/releases/latest/download/Flora-Generator-1.0.0-Portable.exe">
+                Download Portable .EXE
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container">
+        Flora Generator · Open Source MIT ·
+        <a href="https://github.com/MooPuu/Flora-Generator" target="_blank" rel="noreferrer">GitHub Repository</a> ·
+        <a href="https://github.com/MooPuu/Flora-Generator/releases" target="_blank" rel="noreferrer">All Releases</a> ·
+        <a href="./app/">Live Web Demo</a>
+      </div>
+    </footer>
+
+    <script>
+      const FEATURES = {
+        plant: [
+          { tag: 'Archetypes', title: '4 Procedural Generators', desc: 'Grass Blades with multi-tuft clustering, pinnate Fern/Fronds, 5-vertex cupped Broadleaf stems, and golden-angle phyllotaxis Succulents.' },
+          { tag: 'Shape & Maturity', title: 'Growth, Droop & Wind Lean', desc: 'Dial Sprout-to-Overgrown maturity, Clump Tightness, V-Fold midribs, Tip Curl, Dry Blades ratio, and baked Prevailing Wind Lean.' },
+          { tag: 'Sculpted Blooms', title: '3D Multi-Petal Flowers', desc: 'Add double-layered cupped petals, green sepal calyx cups, and multi-ring pollen domes to any grass or shrub preset.' },
+        ],
+        look: [
+          { tag: 'PBR Quality', title: '256px to 2K Procedural Maps', desc: 'Generate crisp Ribbed, Veined, Serrated, or Waxy Albedo, Sobel Tangent-Space Normal, and Roughness maps on the fly.' },
+          { tag: 'Custom Textures', title: 'Upload Your Own Maps', desc: 'Load custom PNG/JPG/WebP Albedo, Normal, and Roughness textures with Alpha Cutout, Tint Gradient toggle, and UV Tiling.' },
+          { tag: 'Color & SSS', title: '6 Biome Palettes & Backlit Glow', desc: '1-click Spring, Tropical, Autumn, Savanna, Frost, and Forest palettes plus real-time Subsurface Glow, Normal Depth, and Dew Sheen.' },
+        ],
+        scene: [
+          { tag: 'Lighting', title: 'PMREM Studio + 2K Shadows', desc: 'Physical RoomEnvironment reflections, 4 lighting moods, adjustable Sun Azimuth/Elevation, Exposure, and crisp 2048×2048 soft shadows.' },
+          { tag: 'Animation', title: 'Real-Time Vertex Wind', desc: 'Preview organic gusting wind sway with adjustable Strength and Speed while keeping roots locked to the ground.' },
+          { tag: 'Viewport', title: 'Camera Presets & Grounds', desc: 'Switch between 3/4, Front, Top, and Low views, Turntable Auto-Rotate, Wireframe inspection, and 4 studio/natural ground modes.' },
+        ],
+        export: [
+          { tag: 'Game-Ready', title: 'GLB (glTF 2.0) & OBJ Export', desc: 'Exports clean meshes with vertex colors, UVs, and embedded PBR maps at 0.1×, 1×, 10×, or 100× scale (UE5 cm).' },
+          { tag: 'Batch LODs', title: '1-Click Full + LOD1 + LOD2', desc: 'Generate and download all three LOD meshes with matching seeds in one click for Unity LODGroups, Unreal, and Godot.' },
+          { tag: 'Workflow', title: 'PNG Snapshots, JSON & Undo', desc: 'Capture transparent PNG renders, save/load JSON presets, and use Ctrl+Z / Ctrl+Y undo history across every tweak.' },
+        ],
+      };
+
+      const panels = document.getElementById('tab-panels');
+      function renderTab(key) {
+        panels.innerHTML = FEATURES[key]
+          .map(
+            (item) => `
+            <div class="card glass">
+              <span class="card-tag">${item.tag}</span>
+              <h3>${item.title}</h3>
+              <p>${item.desc}</p>
+            </div>`
+          )
+          .join('');
+      }
+      renderTab('plant');
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderTab(btn.dataset.tab);
+        });
+      });
+
+      const themeBtn = document.getElementById('themeToggle');
+      themeBtn.addEventListener('click', () => {
+        const html = document.documentElement;
+        const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-theme', next);
+        themeBtn.textContent = next === 'dark' ? '☀️' : '🌙';
+      });
+    </script>
+  </body>
+</html>

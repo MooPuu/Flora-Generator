@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/glasscontrols.tsx","./src/components/setupguidemodal.tsx","./src/components/viewport3d.tsx","./src/engine/exporters.ts","./src/engine/generator.ts","./src/engine/presets.ts","./src/engine/textures.ts","./src/engine/types.ts"],"version":"5.9.3"}
