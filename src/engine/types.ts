@@ -1,4 +1,4 @@
-export type PlantArchetype = 'grass' | 'fern' | 'broadleaf' | 'succulent';
+export type PlantArchetype = 'grass' | 'fern' | 'broadleaf' | 'succulent' | 'bush' | 'reed';
 export type PatchShape = 'clump' | 'circle' | 'square' | 'ring';
 export type TextureStyle = 'smooth' | 'ribbed' | 'veined' | 'serrated';
 export type TextureResolution = 256 | 512 | 1024 | 2048;

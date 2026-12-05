@@ -33,21 +33,29 @@ import {
   Package,
   Compass,
   VideoCamera,
+  ImagesSquare,
 } from '@phosphor-icons/react';
 import { Viewport3D, ViewportHandle } from './components/Viewport3D';
 import {
   GlassColor,
+  GlassDropdown,
   GlassSection,
   GlassSelectRow,
   GlassSlider,
   GlassToggle,
 } from './components/GlassControls';
 import { SetupGuideModal } from './components/SetupGuideModal';
+import { AppliedTextureBundle, TextureLibraryModal } from './components/TextureLibraryModal';
 import { BIOME_PALETTES, DEFAULT_PRESET, PLANT_PRESETS } from './engine/presets';
 import { generatePlant } from './engine/generator';
 import {
+  exportPBRTexturePack,
   exportPlantGLB,
+  exportPlantGLTF,
   exportPlantOBJ,
+  exportPlantPLY,
+  exportPlantSTL,
+  exportPlantUSDZ,
   exportPresetJSON,
   exportSnapshotPNG,
 } from './engine/exporters';
@@ -76,6 +84,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<InspectorTab>('plant');
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [texLibOpen, setTexLibOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [stats, setStats] = useState<MeshStats>({
@@ -200,15 +209,15 @@ export default function App() {
     commitParams((prev) => ({ ...prev, seed: nextSeed }));
   }, [commitParams]);
 
-  const groupedPresets = useMemo(() => {
-    const groups = new Map<string, typeof PLANT_PRESETS>();
-    for (const preset of PLANT_PRESETS) {
-      const list = groups.get(preset.category) ?? [];
-      list.push(preset);
-      groups.set(preset.category, list);
-    }
-    return Array.from(groups.entries());
-  }, []);
+  const presetOptions = useMemo(
+    () =>
+      PLANT_PRESETS.map((p) => ({
+        label: p.name,
+        value: p.id,
+        group: p.category,
+      })),
+    []
+  );
 
   const filenameBase = `${params.presetId}-lod${lod}-s${params.seed}`;
 
@@ -249,6 +258,86 @@ export default function App() {
     if (!group) return;
     exportPlantOBJ(group, filenameBase, sceneSettings.exportScale);
     showToast(`Exported ${filenameBase}.obj (${sceneSettings.exportScale}×)`);
+  };
+
+  const handleExportGLTF = async () => {
+    const group = viewportRef.current?.getPlantGroup();
+    if (!group) return;
+    setIsExporting(true);
+    try {
+      await exportPlantGLTF(group, filenameBase, sceneSettings.exportScale);
+      showToast(`Exported ${filenameBase}.gltf`);
+    } catch {
+      showToast('GLTF export failed');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleExportSTL = () => {
+    const group = viewportRef.current?.getPlantGroup();
+    if (!group) return;
+    exportPlantSTL(group, filenameBase, sceneSettings.exportScale);
+    showToast(`Exported ${filenameBase}.stl`);
+  };
+
+  const handleExportPLY = async () => {
+    const group = viewportRef.current?.getPlantGroup();
+    if (!group) return;
+    setIsExporting(true);
+    try {
+      await exportPlantPLY(group, filenameBase, sceneSettings.exportScale);
+      showToast(`Exported ${filenameBase}.ply`);
+    } catch {
+      showToast('PLY export failed');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleExportUSDZ = async () => {
+    const group = viewportRef.current?.getPlantGroup();
+    if (!group) return;
+    setIsExporting(true);
+    try {
+      await exportPlantUSDZ(group, filenameBase, sceneSettings.exportScale);
+      showToast(`Exported ${filenameBase}.usdz`);
+    } catch {
+      showToast('USDZ export failed');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleExportSeedPack = async () => {
+    setIsExporting(true);
+    try {
+      for (let v = 0; v < 4; v++) {
+        const seedVal = params.seed + v * 137;
+        const res = generatePlant({ ...params, seed: seedVal }, lod);
+        const name = `${params.presetId}-lod${lod}-var${v + 1}-s${seedVal}`;
+        await exportPlantGLB(res.group, name, sceneSettings.exportScale);
+        res.dispose();
+        await new Promise((r) => setTimeout(r, 180));
+      }
+      showToast('Exported 4 Seed Variation GLBs');
+    } catch {
+      showToast('Seed pack export failed');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleExportTexturePack = async () => {
+    setIsExporting(true);
+    try {
+      await exportPBRTexturePack(params, filenameBase);
+      showToast(`Exported ${params.textureResolution}px PBR Maps`);
+    } catch {
+      showToast('Texture pack export failed');
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const handleSnapshot = () => {
@@ -302,6 +391,19 @@ export default function App() {
         e.target.value = '';
       },
     [updateParam, showToast]
+  );
+
+  const handleApplyLibraryTexture = useCallback(
+    (bundle: AppliedTextureBundle) => {
+      commitParams((prev) => ({
+        ...prev,
+        customAlbedoUrl: bundle.albedoUrl,
+        customNormalUrl: bundle.normalUrl,
+        customRoughnessUrl: bundle.roughnessUrl,
+      }));
+      showToast(`Applied ${bundle.label}`);
+    },
+    [commitParams, showToast]
   );
 
   const handleStats = useCallback((nextStats: MeshStats) => {
@@ -479,22 +581,12 @@ export default function App() {
               <div className="inspector-header">
                 {/* Preset Selector + Seed Randomizer */}
                 <div className="preset-bar">
-                  <select
-                    className="glass-select"
+                  <GlassDropdown
                     value={params.presetId}
-                    onChange={(e) => handleSelectPreset(e.target.value)}
-                    aria-label="Botanical Preset"
-                  >
-                    {groupedPresets.map(([category, items]) => (
-                      <optgroup key={category} label={category}>
-                        {items.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
+                    options={presetOptions}
+                    onChange={handleSelectPreset}
+                    ariaLabel="Botanical Preset"
+                  />
                   <button
                     type="button"
                     className="icon-pill-btn"
@@ -571,8 +663,10 @@ export default function App() {
                         value={params.archetype}
                         options={[
                           { label: 'Grass Blades', value: 'grass' },
+                          { label: 'Marsh / Reed', value: 'reed' },
                           { label: 'Fern / Frond', value: 'fern' },
                           { label: 'Broadleaf', value: 'broadleaf' },
+                          { label: 'Woody Bush', value: 'bush' },
                           { label: 'Succulent', value: 'succulent' },
                         ]}
                         onChange={(v) => updateParam('archetype', v)}
@@ -716,15 +810,17 @@ export default function App() {
                       />
                     </GlassSection>
 
-                    {(params.archetype === 'fern' || params.archetype === 'broadleaf') && (
+                    {(params.archetype === 'fern' ||
+                      params.archetype === 'broadleaf' ||
+                      params.archetype === 'bush') && (
                       <GlassSection
                         title="Frond & Stem Detail"
                         icon={<Leaf size={14} weight="duotone" />}
                         defaultOpen={false}
                       >
-                        {params.archetype === 'fern' && (
+                        {(params.archetype === 'fern' || params.archetype === 'bush') && (
                           <GlassSlider
-                            label="Leaf Pairs"
+                            label={params.archetype === 'bush' ? 'Twig Leaves' : 'Leaf Pairs'}
                             value={params.leafPairs}
                             min={3}
                             max={18}
@@ -971,6 +1067,15 @@ export default function App() {
                       title="Custom Textures"
                       icon={<ImageSquare size={14} weight="duotone" />}
                     >
+                      <button
+                        type="button"
+                        className="glass-action-btn primary"
+                        onClick={() => setTexLibOpen(true)}
+                      >
+                        <ImagesSquare size={15} weight="duotone" />
+                        Premade Texture Library
+                      </button>
+
                       {/* Albedo / Diffuse Map */}
                       <div className="tex-slot-row">
                         <div
@@ -1310,6 +1415,59 @@ export default function App() {
                         <Cube size={15} weight="duotone" />
                         {isExporting ? 'Exporting...' : 'Export GLB (glTF 2.0)'}
                       </button>
+                      <div className="btn-row-2">
+                        <button
+                          type="button"
+                          className="glass-action-btn"
+                          disabled={isExporting}
+                          onClick={handleExportGLTF}
+                        >
+                          <FileCode size={14} weight="duotone" />
+                          GLTF
+                        </button>
+                        <button
+                          type="button"
+                          className="glass-action-btn"
+                          onClick={handleExportOBJ}
+                        >
+                          <FileCode size={14} weight="duotone" />
+                          OBJ
+                        </button>
+                      </div>
+                      <div className="btn-row-2">
+                        <button
+                          type="button"
+                          className="glass-action-btn"
+                          disabled={isExporting}
+                          onClick={handleExportUSDZ}
+                        >
+                          <Cube size={14} weight="duotone" />
+                          USDZ
+                        </button>
+                        <button
+                          type="button"
+                          className="glass-action-btn"
+                          disabled={isExporting}
+                          onClick={handleExportPLY}
+                        >
+                          <Polygon size={14} weight="duotone" />
+                          PLY
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        className="glass-action-btn"
+                        onClick={handleExportSTL}
+                      >
+                        <Cube size={14} weight="duotone" />
+                        Export STL (3D Print)
+                      </button>
+                      <p className="hint-text">
+                        1× = meters (Blender/Unity/Godot), 100× = cm (Unreal 5). Supports Ctrl+Z / Ctrl+Y undo.
+                      </p>
+                    </GlassSection>
+
+                    <GlassSection title="Batch & Texture Packs" icon={<Package size={14} weight="duotone" />}>
                       <button
                         type="button"
                         className="glass-action-btn"
@@ -1317,19 +1475,26 @@ export default function App() {
                         onClick={handleExportAllLods}
                       >
                         <Package size={15} weight="duotone" />
-                        Batch Export All LODs (.glb)
+                        All LODs (Full + LOD1 + LOD2)
                       </button>
                       <button
                         type="button"
                         className="glass-action-btn"
-                        onClick={handleExportOBJ}
+                        disabled={isExporting}
+                        onClick={handleExportSeedPack}
                       >
-                        <FileCode size={15} weight="duotone" />
-                        Export OBJ Mesh
+                        <Shuffle size={15} weight="duotone" />
+                        4-Seed Variation Pack (.glb)
                       </button>
-                      <p className="hint-text">
-                        1× = meters (Blender/Unity/Godot), 100× = cm (Unreal 5). Supports Ctrl+Z / Ctrl+Y undo.
-                      </p>
+                      <button
+                        type="button"
+                        className="glass-action-btn"
+                        disabled={isExporting}
+                        onClick={handleExportTexturePack}
+                      >
+                        <ImageSquare size={15} weight="duotone" />
+                        PBR Texture Pack ({params.textureResolution}px)
+                      </button>
                     </GlassSection>
 
                     <GlassSection title="Render Snapshot" icon={<Camera size={14} weight="duotone" />}>
@@ -1393,6 +1558,13 @@ export default function App() {
 
         {/* Engine & App Setup Guide Modal */}
         <SetupGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+
+        {/* Premade CC0 Texture Library Modal (Poly Haven, ambientCG, Texturelabs) */}
+        <TextureLibraryModal
+          open={texLibOpen}
+          onClose={() => setTexLibOpen(false)}
+          onApply={handleApplyLibraryTexture}
+        />
       </div>
     </IconContext.Provider>
   );

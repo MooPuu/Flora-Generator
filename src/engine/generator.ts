@@ -1097,6 +1097,269 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
         rng() * Math.PI * 2
       );
     }
+  } else if (params.archetype === 'bush') {
+    // Branching woody shrub: primary curved trunks -> secondary forks -> dense 3D leaf rosettes
+    const leafSegs = Math.max(2, Math.round(segments * 0.5));
+    const leavesPerTwig = Math.max(3, Math.round(params.leafPairs * (lod === 2 ? 0.6 : 1)));
+
+    for (let i = 0; i < count; i++) {
+      const [rx, rz] = sampleRootPosition(
+        rng,
+        params.patchShape,
+        params.spreadRadius * 0.72,
+        params.clumpTightness,
+        i,
+        count
+      );
+      const yaw = (i / count) * Math.PI * 2 + (rng() - 0.5) * 0.65;
+      const layerFrac = i / Math.max(1, count - 1);
+      const hVar = 1 - params.heightVariance * 0.5 + rng() * params.heightVariance;
+      const branchLen = Math.max(0.28, effHeight * hVar * (0.65 + layerFrac * 0.42));
+      const tilt = (0.14 + layerFrac * 0.68) * params.tiltSpread;
+      const windPhase = rng() * Math.PI * 2;
+      const isDry = rng() < params.dryRatio;
+
+      const cosY = Math.cos(yaw);
+      const sinY = Math.sin(yaw);
+
+      // Primary woody branch
+      const bSegs = 5;
+      const mainPts: THREE.Vector3[] = [];
+      let bx = rx;
+      let by = 0;
+      let bz = rz;
+      const bStep = branchLen / bSegs;
+      for (let s = 0; s <= bSegs; s++) {
+        const t = s / bSegs;
+        const p = tilt + effDroop * 0.48 * t * t;
+        if (s > 0) {
+          bx += cosY * Math.sin(p) * bStep + (rng() - 0.5) * 0.025;
+          by += Math.cos(p) * bStep;
+          bz += sinY * Math.sin(p) * bStep + (rng() - 0.5) * 0.025;
+        }
+        mainPts.push(new THREE.Vector3(bx, by, bz));
+      }
+      appendStemTube(
+        stemBuilder,
+        mainPts,
+        Math.max(0.012, effWidth * 0.35),
+        0.005,
+        lod === 2 ? 4 : 5,
+        stemCol,
+        params.aoStrength,
+        windPhase
+      );
+
+      // Secondary sub-twigs branching off upper half
+      const twigCount = lod === 2 ? 2 : 3;
+      const twigs: THREE.Vector3[][] = [mainPts];
+      for (let tw = 0; tw < twigCount; tw++) {
+        const attachIdx = Math.min(bSegs - 1, Math.max(1, Math.floor(bSegs * (0.42 + tw * 0.2))));
+        const startPt = mainPts[attachIdx];
+        const twYaw = yaw + (tw % 2 === 0 ? 1 : -1) * (0.55 + rng() * 0.45);
+        const twLen = branchLen * (0.34 + rng() * 0.22);
+        const twPts: THREE.Vector3[] = [startPt.clone()];
+        let tx = startPt.x;
+        let ty = startPt.y;
+        let tz = startPt.z;
+        for (let s = 1; s <= 3; s++) {
+          const st = s / 3;
+          const tp = tilt + 0.35 + effDroop * 0.3 * st;
+          tx += Math.cos(twYaw) * Math.sin(tp) * (twLen / 3);
+          ty += Math.cos(tp) * (twLen / 3);
+          tz += Math.sin(twYaw) * Math.sin(tp) * (twLen / 3);
+          twPts.push(new THREE.Vector3(tx, ty, tz));
+        }
+        appendStemTube(stemBuilder, twPts, 0.008, 0.0035, 4, stemCol, params.aoStrength * 0.7, windPhase);
+        twigs.push(twPts);
+      }
+
+      // Clothe each twig with sculpted 3D ovate leaves
+      const hueJ = (rng() - 0.5) * params.colorVariation * 0.35;
+      const satJ = (rng() - 0.5) * params.colorVariation * 0.42;
+      const litJ = (rng() - 0.5) * params.colorVariation * 0.36;
+
+      for (const twPts of twigs) {
+        for (let l = 0; l < leavesPerTwig; l++) {
+          const frac = 0.32 + (l / Math.max(1, leavesPerTwig - 1)) * 0.68;
+          const idxF = frac * (twPts.length - 1);
+          const i0 = Math.min(twPts.length - 2, Math.floor(idxF));
+          const subT = idxF - i0;
+          const attach = new THREE.Vector3().lerpVectors(twPts[i0], twPts[i0 + 1], subT);
+
+          const lYaw = yaw + l * 2.39996 + (rng() - 0.5) * 0.45;
+          const lTilt = 0.42 + rng() * 0.68;
+          const lLen = 0.16 * params.leafSize * (0.75 + rng() * 0.5);
+          const lW = lLen * 0.58;
+
+          appendBlade(
+            foliageBuilder,
+            attach,
+            lYaw,
+            lTilt,
+            lLen,
+            lW,
+            0.7,
+            leafSegs,
+            0.35 + effDroop * 0.15,
+            0.18,
+            (rng() - 0.5) * 0.5,
+            params.vFold,
+            isDry ? dryBaseCol : baseCol,
+            isDry ? dryMidCol : midCol,
+            isDry ? dryTipCol : tipCol,
+            hueJ,
+            satJ,
+            litJ,
+            params.aoStrength * (1 - frac * 0.5),
+            windPhase,
+            {
+              widthProfile: (t) => Math.sin(Math.pow(t, 0.64) * Math.PI),
+              widthCols: 3,
+            }
+          );
+        }
+      }
+    }
+  } else if (params.archetype === 'reed') {
+    // Tall segmented reeds / cattails / pampas plumes with basal blades & cylindrical fuzzy seed spikes
+    const plumeCol = new THREE.Color(params.flowerColor);
+    const plumeTipCol = new THREE.Color(params.flowerCenterColor);
+
+    for (let i = 0; i < count; i++) {
+      const [rx, rz] = sampleRootPosition(
+        rng,
+        params.patchShape,
+        params.spreadRadius,
+        params.clumpTightness,
+        i,
+        count
+      );
+      const yaw = rng() * Math.PI * 2;
+      const hVar = 1 - params.heightVariance * 0.5 + rng() * params.heightVariance;
+      const reedH = Math.max(0.35, effHeight * hVar);
+      const tilt = (0.04 + rng() * 0.24) * params.tiltSpread;
+      const windPhase = rng() * Math.PI * 2;
+      const isDry = rng() < params.dryRatio;
+
+      // 65% long arching basal reed leaves, 35% tall flowering stalks with plumes/cattails
+      const isStalk = i % 3 === 0;
+      if (!isStalk) {
+        const hueJ = (rng() - 0.5) * params.colorVariation * 0.3;
+        const satJ = (rng() - 0.5) * params.colorVariation * 0.4;
+        const litJ = (rng() - 0.5) * params.colorVariation * 0.34;
+        appendBlade(
+          foliageBuilder,
+          new THREE.Vector3(rx, 0, rz),
+          yaw,
+          tilt * 1.45 + 0.08,
+          reedH * (0.72 + rng() * 0.25),
+          effWidth * (0.85 + rng() * 0.35),
+          params.taper,
+          segments,
+          effDroop * (0.85 + rng() * 0.4),
+          params.curl,
+          params.twist * (rng() - 0.5) * 1.5,
+          params.vFold,
+          isDry ? dryBaseCol : baseCol,
+          isDry ? dryMidCol : midCol,
+          isDry ? dryTipCol : tipCol,
+          hueJ,
+          satJ,
+          litJ,
+          params.aoStrength,
+          windPhase,
+          { widthCols: 3, lateralBend: (rng() - 0.5) * 0.2 }
+        );
+      } else {
+        const sSegs = Math.max(5, segments);
+        const pts: THREE.Vector3[] = [];
+        let sx = rx;
+        let sy = 0;
+        let sz = rz;
+        const step = reedH / sSegs;
+        for (let s = 0; s <= sSegs; s++) {
+          const t = s / sSegs;
+          const p = tilt + effDroop * 0.36 * Math.pow(t, 1.8);
+          if (s > 0) {
+            sx += Math.cos(yaw) * Math.sin(p) * step;
+            sy += Math.cos(p) * step;
+            sz += Math.sin(yaw) * Math.sin(p) * step;
+          }
+          pts.push(new THREE.Vector3(sx, sy, sz));
+        }
+
+        appendStemTube(
+          stemBuilder,
+          pts,
+          Math.max(0.012, effWidth * 0.32),
+          0.0055,
+          lod === 2 ? 4 : 6,
+          stemCol,
+          params.aoStrength,
+          windPhase
+        );
+
+        // 3D cylindrical/tapered cattail spike or pampas seed plume along top 25% of stalk
+        const plumeStartIdx = Math.max(1, Math.floor(sSegs * 0.72));
+        const plumePts = pts.slice(plumeStartIdx);
+        const plumeR = Math.max(0.024, params.flowerSize * 0.26);
+        const plumeSegs = lod === 2 ? 5 : 7;
+
+        // Build plump sculpted seed head along plumePts
+        const up = new THREE.Vector3(0, 1, 0);
+        const tan = new THREE.Vector3();
+        const sideV = new THREE.Vector3();
+        const binV = new THREE.Vector3();
+        const pRings: number[][] = [];
+        const tmpC = new THREE.Color();
+
+        for (let k = 0; k < plumePts.length; k++) {
+          const kt = k / Math.max(1, plumePts.length - 1);
+          const pt = plumePts[k];
+          if (k < plumePts.length - 1) tan.subVectors(plumePts[k + 1], pt).normalize();
+          else if (k > 0) tan.subVectors(pt, plumePts[k - 1]).normalize();
+
+          if (Math.abs(tan.dot(up)) > 0.95) sideV.set(1, 0, 0).cross(tan).normalize();
+          else sideV.copy(up).cross(tan).normalize();
+          binV.copy(tan).cross(sideV).normalize();
+
+          // Plump cigar/plume silhouette
+          const profile = Math.sin(Math.pow(kt, 0.75) * Math.PI) * 0.92 + 0.14;
+          const rad = plumeR * profile;
+          const ww = Math.pow(Math.max(0, pt.y), 1.35);
+          tmpC.copy(plumeCol).lerp(plumeTipCol, kt * 0.7);
+
+          const ring: number[] = [];
+          for (let s = 0; s < plumeSegs; s++) {
+            const a = (s / plumeSegs) * Math.PI * 2;
+            const ca = Math.cos(a);
+            const sa = Math.sin(a);
+            ring.push(
+              flowerBuilder.addVertex(
+                pt.x + (sideV.x * ca + binV.x * sa) * rad,
+                pt.y + (sideV.y * ca + binV.y * sa) * rad,
+                pt.z + (sideV.z * ca + binV.z * sa) * rad,
+                s / plumeSegs,
+                kt,
+                tmpC.r,
+                tmpC.g,
+                tmpC.b,
+                ww,
+                windPhase
+              )
+            );
+          }
+          pRings.push(ring);
+        }
+        for (let k = 0; k < pRings.length - 1; k++) {
+          for (let s = 0; s < plumeSegs; s++) {
+            const sn = (s + 1) % plumeSegs;
+            flowerBuilder.addQuad(pRings[k][s], pRings[k][sn], pRings[k + 1][sn], pRings[k + 1][s]);
+          }
+        }
+      }
+    }
   }
 
   // Sculpted 3D Flowers layer

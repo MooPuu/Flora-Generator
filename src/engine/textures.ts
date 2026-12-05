@@ -325,10 +325,11 @@ export function getCustomTexture(
   repeatX: number,
   repeatY: number
 ): THREE.Texture {
-  const cacheKey = `${isSRGB ? 'srgb' : 'lin'}:${dataUrl.slice(0, 48)}:${dataUrl.length}`;
+  const cacheKey = `${isSRGB ? 'srgb' : 'lin'}:${dataUrl.slice(0, 64)}:${dataUrl.length}`;
   let tex = customTextureCache.get(cacheKey);
   if (!tex) {
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     tex = new THREE.Texture(img);
     tex.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     tex.anisotropy = 8;
