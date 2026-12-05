@@ -667,7 +667,9 @@ export default function App() {
                           { label: 'Fern / Frond', value: 'fern' },
                           { label: 'Broadleaf', value: 'broadleaf' },
                           { label: 'Woody Bush', value: 'bush' },
+                          { label: 'Trailing Vine', value: 'vine' },
                           { label: 'Succulent', value: 'succulent' },
+                          { label: 'Desert Cactus', value: 'cactus' },
                         ]}
                         onChange={(v) => updateParam('archetype', v)}
                       />
@@ -812,15 +814,24 @@ export default function App() {
 
                     {(params.archetype === 'fern' ||
                       params.archetype === 'broadleaf' ||
-                      params.archetype === 'bush') && (
+                      params.archetype === 'bush' ||
+                      params.archetype === 'vine') && (
                       <GlassSection
                         title="Frond & Stem Detail"
                         icon={<Leaf size={14} weight="duotone" />}
                         defaultOpen={false}
                       >
-                        {(params.archetype === 'fern' || params.archetype === 'bush') && (
+                        {(params.archetype === 'fern' ||
+                          params.archetype === 'bush' ||
+                          params.archetype === 'vine') && (
                           <GlassSlider
-                            label={params.archetype === 'bush' ? 'Twig Leaves' : 'Leaf Pairs'}
+                            label={
+                              params.archetype === 'bush'
+                                ? 'Twig Leaves'
+                                : params.archetype === 'vine'
+                                  ? 'Vine Leaves'
+                                  : 'Leaf Pairs'
+                            }
                             value={params.leafPairs}
                             min={3}
                             max={18}

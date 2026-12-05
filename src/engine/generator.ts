@@ -1360,6 +1360,204 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
         }
       }
     }
+  } else if (params.archetype === 'vine') {
+    // Winding / arching trailing vine stems clothed in alternating sculpted leaves
+    const leafSegs = Math.max(2, Math.round(segments * 0.45));
+    const leavesPerVine = Math.max(4, Math.round(params.leafPairs * 1.4 * (lod === 2 ? 0.6 : 1)));
+
+    for (let i = 0; i < count; i++) {
+      const [rx, rz] = sampleRootPosition(
+        rng,
+        params.patchShape,
+        params.spreadRadius * 0.65,
+        params.clumpTightness,
+        i,
+        count
+      );
+      const yaw = (i / count) * Math.PI * 2 + (rng() - 0.5) * 0.5;
+      const hVar = 1 - params.heightVariance * 0.5 + rng() * params.heightVariance;
+      const vineLen = Math.max(0.4, effHeight * hVar);
+      const windPhase = rng() * Math.PI * 2;
+      const isDry = rng() < params.dryRatio;
+
+      const vSegs = Math.max(6, segments + 2);
+      const vinePts: THREE.Vector3[] = [];
+      let vx = rx;
+      let vy = 0;
+      let vz = rz;
+      const step = vineLen / vSegs;
+      const spiralDir = i % 2 === 0 ? 1 : -1;
+
+      for (let s = 0; s <= vSegs; s++) {
+        const t = s / vSegs;
+        const curYaw = yaw + spiralDir * params.twist * 1.6 * t;
+        const pitch = (0.18 + params.tiltSpread * 0.45) + effDroop * Math.pow(t, 1.35) + params.curl * Math.pow(t, 2.5);
+        if (s > 0) {
+          vx += Math.cos(curYaw) * Math.sin(pitch) * step;
+          vy += Math.cos(pitch) * step;
+          vz += Math.sin(curYaw) * Math.sin(pitch) * step;
+        }
+        vinePts.push(new THREE.Vector3(vx, Math.max(0.01, vy), vz));
+      }
+
+      appendStemTube(
+        stemBuilder,
+        vinePts,
+        Math.max(0.01, effWidth * 0.25),
+        0.004,
+        lod === 2 ? 4 : 5,
+        stemCol,
+        params.aoStrength,
+        windPhase
+      );
+
+      const hueJ = (rng() - 0.5) * params.colorVariation * 0.3;
+      const satJ = (rng() - 0.5) * params.colorVariation * 0.4;
+      const litJ = (rng() - 0.5) * params.colorVariation * 0.32;
+
+      for (let l = 0; l < leavesPerVine; l++) {
+        const frac = 0.14 + (l / Math.max(1, leavesPerVine - 1)) * 0.84;
+        const fIdx = frac * (vinePts.length - 1);
+        const i0 = Math.min(vinePts.length - 2, Math.floor(fIdx));
+        const attach = new THREE.Vector3().lerpVectors(vinePts[i0], vinePts[i0 + 1], fIdx - i0);
+
+        const side = l % 2 === 0 ? 1 : -1;
+        const lYaw = yaw + spiralDir * params.twist * 1.6 * frac + side * 1.15 + (rng() - 0.5) * 0.35;
+        const lTilt = 0.65 + rng() * 0.55;
+        const sizeEnv = 0.65 + 0.45 * Math.sin(frac * Math.PI);
+        const lLen = 0.19 * params.leafSize * sizeEnv;
+        const lW = lLen * 0.78;
+
+        appendBlade(
+          foliageBuilder,
+          attach,
+          lYaw,
+          lTilt,
+          lLen,
+          lW,
+          0.62,
+          leafSegs,
+          0.42,
+          0.22,
+          side * 0.25,
+          params.vFold,
+          isDry ? dryBaseCol : baseCol,
+          isDry ? dryMidCol : midCol,
+          isDry ? dryTipCol : tipCol,
+          hueJ,
+          satJ,
+          litJ,
+          params.aoStrength * (1 - frac * 0.5),
+          windPhase,
+          {
+            widthProfile: (t) => Math.sin(Math.pow(t, 0.52) * Math.PI) * (0.95 + 0.25 * (1 - t)),
+            widthCols: 3,
+          }
+        );
+      }
+    }
+  } else if (params.archetype === 'cactus') {
+    // Fluted multi-ribbed 3D desert cactus columns with rounded domes
+    const ribs = lod === 2 ? 8 : 12;
+    const radSegs = ribs * 2;
+    const hSegs = Math.max(5, segments);
+    const tmpC = new THREE.Color();
+
+    for (let i = 0; i < count; i++) {
+      const [rx, rz] = sampleRootPosition(
+        rng,
+        params.patchShape,
+        params.spreadRadius,
+        params.clumpTightness,
+        i,
+        count
+      );
+      const isHero = i === 0;
+      const hVar = isHero ? 1.12 : 0.48 + rng() * (0.55 + params.heightVariance * 0.4);
+      const colH = Math.max(0.22, effHeight * hVar);
+      const baseR = Math.max(0.05, effWidth * (isHero ? 0.58 : 0.36 + rng() * 0.22));
+      const tilt = isHero ? 0.04 : (0.08 + rng() * 0.26) * params.tiltSpread;
+      const yaw = (i / Math.max(1, count)) * Math.PI * 2 + (rng() - 0.5) * 0.5;
+      const windPhase = rng() * Math.PI * 2;
+      const hueJ = (rng() - 0.5) * params.colorVariation * 0.24;
+      const satJ = (rng() - 0.5) * params.colorVariation * 0.3;
+      const litJ = (rng() - 0.5) * params.colorVariation * 0.22;
+
+      const rings: number[][] = [];
+      let cx = rx;
+      let cy = 0;
+      let cz = rz;
+      const step = colH / hSegs;
+
+      for (let s = 0; s <= hSegs; s++) {
+        const t = s / hSegs;
+        const p = tilt * (1 - t * 0.45) + effDroop * 0.14 * t * t;
+        if (s > 0) {
+          cx += Math.cos(yaw) * Math.sin(p) * step;
+          cy += Math.cos(p) * step;
+          cz += Math.sin(yaw) * Math.sin(p) * step;
+        }
+
+        // Plump column silhouette with rounded dome top
+        const dome = t > 0.8 ? Math.cos(((t - 0.8) / 0.2) * Math.PI * 0.46) : 1.0;
+        const swell = 0.86 + 0.18 * Math.sin(t * Math.PI);
+        const rBase = baseR * swell * dome;
+
+        sampleBotanicalColor(t, baseCol, midCol, tipCol, hueJ, satJ, litJ, params.aoStrength, tmpC);
+        const ww = Math.pow(Math.max(0, cy), 1.4) * 0.12;
+
+        const ring: number[] = [];
+        for (let k = 0; k < radSegs; k++) {
+          const a = (k / radSegs) * Math.PI * 2 + yaw;
+          // Alternating fluted cactus ribs & recessed grooves
+          const isRidge = k % 2 === 0;
+          const ribFactor = isRidge ? 1.0 + params.vFold * 0.24 : 1.0 - params.vFold * 0.16;
+          const rad = rBase * ribFactor;
+          const shade = isRidge ? 1.07 : 0.84;
+
+          ring.push(
+            foliageBuilder.addVertex(
+              cx + Math.cos(a) * rad,
+              cy,
+              cz + Math.sin(a) * rad,
+              k / radSegs,
+              t,
+              Math.min(1, tmpC.r * shade),
+              Math.min(1, tmpC.g * shade),
+              Math.min(1, tmpC.b * shade),
+              ww,
+              windPhase
+            )
+          );
+        }
+        rings.push(ring);
+      }
+
+      // Close top dome apex
+      const apexIdx = foliageBuilder.addVertex(
+        cx,
+        cy + baseR * 0.22,
+        cz,
+        0.5,
+        1,
+        Math.min(1, tmpC.r * 1.05),
+        Math.min(1, tmpC.g * 1.05),
+        Math.min(1, tmpC.b * 1.05),
+        Math.pow(Math.max(0, cy), 1.4) * 0.12,
+        windPhase
+      );
+
+      for (let s = 0; s < rings.length - 1; s++) {
+        for (let k = 0; k < radSegs; k++) {
+          const kn = (k + 1) % radSegs;
+          foliageBuilder.addQuad(rings[s][k], rings[s][kn], rings[s + 1][kn], rings[s + 1][k]);
+        }
+      }
+      const topRing = rings[rings.length - 1];
+      for (let k = 0; k < radSegs; k++) {
+        foliageBuilder.addTri(topRing[k], topRing[(k + 1) % radSegs], apexIdx);
+      }
+    }
   }
 
   // Sculpted 3D Flowers layer
