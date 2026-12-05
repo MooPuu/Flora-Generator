@@ -40,6 +40,27 @@ interface TextureLibraryModalProps {
   onApply: (bundle: AppliedTextureBundle) => void;
 }
 
+const AMBIENTCG_CURATED: Array<{ id: string; name: string; tags: string }> = [
+  { id: 'LeafSet030', name: 'Leaf Set 030', tags: 'leaf foliage green' },
+  { id: 'LeafSet027', name: 'Leaf Set 027', tags: 'leaf foliage autumn' },
+  { id: 'LeafSet024', name: 'Leaf Set 024', tags: 'leaf foliage tropical' },
+  { id: 'LeafSet022', name: 'Leaf Set 022', tags: 'leaf foliage fern' },
+  { id: 'LeafSet019', name: 'Leaf Set 019', tags: 'leaf foliage forest' },
+  { id: 'LeafSet015', name: 'Leaf Set 015', tags: 'leaf foliage shrub' },
+  { id: 'Grass001', name: 'Grass 001', tags: 'grass meadow lawn' },
+  { id: 'Grass004', name: 'Grass 004', tags: 'grass turf green' },
+  { id: 'Grass005', name: 'Grass 005', tags: 'grass dry prairie' },
+  { id: 'Grass008', name: 'Grass 008', tags: 'grass lush wild' },
+  { id: 'Moss001', name: 'Moss 001', tags: 'moss forest green' },
+  { id: 'Moss002', name: 'Moss 002', tags: 'moss woodland ground' },
+  { id: 'Moss003', name: 'Moss 003', tags: 'moss damp bark' },
+  { id: 'Bark001', name: 'Bark 001', tags: 'bark wood stem' },
+  { id: 'Bark007', name: 'Bark 007', tags: 'bark rough stem' },
+  { id: 'Bark012', name: 'Bark 012', tags: 'bark mossy tree' },
+  { id: 'Ground037', name: 'Forest Ground 037', tags: 'ground soil leaves' },
+  { id: 'Ground054', name: 'Meadow Soil 054', tags: 'ground dirt organic' },
+];
+
 const TEXTURELABS_CATEGORIES = [
   {
     name: 'Leaves & Foliage',
@@ -97,7 +118,11 @@ export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const [polyItems, setPolyItems] = useState<PolyHavenItem[]>([]);
-  const [acgItems, setAcgItems] = useState<AmbientCGItem[]>([]);
+
+  const handleSelectProvider = (next: ProviderTab) => {
+    setError(null);
+    setProvider(next);
+  };
 
   // Fetch Poly Haven botanical textures once when opened
   useEffect(() => {
@@ -142,70 +167,26 @@ export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
     };
   }, [open, provider, polyItems.length]);
 
-  // Fetch ambientCG botanical textures when opened or search changes
-  useEffect(() => {
-    if (!open || provider !== 'ambientcg') return;
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-
-    const searchTerm = query.trim() || 'leaf';
-    fetch(
-      `https://ambientcg.com/api/v2/full_json?q=${encodeURIComponent(searchTerm)}&limit=18&include=previewData,downloadData`
-    )
-      .then((r) => {
-        if (!r.ok) throw new Error('Failed to load ambientCG catalog');
-        return r.json();
-      })
-      .then((data) => {
-        if (cancelled) return;
-        const found = Array.isArray(data.foundAssets) ? data.foundAssets : [];
-        const mapped: AmbientCGItem[] = found.map((a: Record<string, unknown>) => {
-          const id = String(a.assetId ?? '');
-          const previewObj = (a.previewImage ?? {}) as Record<string, string>;
-          const thumb =
-            previewObj['256-PNG'] ||
-            previewObj['256-JPG-242424'] ||
-            `https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/${id}.png`;
-
-          const downloads: Record<string, string> = {};
-          const dlFolders = a.downloadFolders as
-            | {
-                default?: {
-                  downloadFiletypeCategories?: {
-                    zip?: { downloads?: Array<{ attribute?: string; downloadLink?: string }> };
-                  };
-                };
-              }
-            | undefined;
-          const zipList = dlFolders?.default?.downloadFiletypeCategories?.zip?.downloads ?? [];
-          for (const d of zipList) {
-            if (d.attribute && d.downloadLink) {
-              downloads[d.attribute] = d.downloadLink;
-            }
-          }
-
-          return {
-            id,
-            name: String(a.displayName ?? id),
-            thumb,
-            url: `https://ambientcg.com/view?id=${id}`,
-            downloads,
-          };
-        });
-        setAcgItems(mapped);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Network error');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [open, provider, query]);
+  const acgItems: AmbientCGItem[] = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return AMBIENTCG_CURATED.filter(
+      (item) =>
+        !q ||
+        item.name.toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q) ||
+        item.tags.includes(q)
+    ).map((item) => ({
+      id: item.id,
+      name: item.name,
+      thumb: `https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/${item.id}.png`,
+      url: `https://ambientcg.com/view?id=${item.id}`,
+      downloads: {
+        '1K-JPG': `https://ambientcg.com/get?file=${item.id}_1K-JPG.zip`,
+        '2K-JPG': `https://ambientcg.com/get?file=${item.id}_2K-JPG.zip`,
+        '4K-JPG': `https://ambientcg.com/get?file=${item.id}_4K-JPG.zip`,
+      },
+    }));
+  }, [query]);
 
   const filteredPoly = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -296,21 +277,21 @@ export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
             <button
               type="button"
               className={`glass-seg-btn ${provider === 'polyhaven' ? 'active' : ''}`}
-              onClick={() => setProvider('polyhaven')}
+              onClick={() => handleSelectProvider('polyhaven')}
             >
               Poly Haven
             </button>
             <button
               type="button"
               className={`glass-seg-btn ${provider === 'ambientcg' ? 'active' : ''}`}
-              onClick={() => setProvider('ambientcg')}
+              onClick={() => handleSelectProvider('ambientcg')}
             >
               ambientCG
             </button>
             <button
               type="button"
               className={`glass-seg-btn ${provider === 'texturelabs' ? 'active' : ''}`}
-              onClick={() => setProvider('texturelabs')}
+              onClick={() => handleSelectProvider('texturelabs')}
             >
               Texturelabs
             </button>
