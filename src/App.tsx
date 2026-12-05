@@ -106,6 +106,8 @@ export default function App() {
     sunElevation: 52,
     exposure: 1.12,
     ground: 'grid',
+    customGroundUrl: null,
+    groundRepeat: 4,
     transparentBg: true,
     exportScale: 1,
   });
@@ -120,6 +122,7 @@ export default function App() {
   const albedoInputRef = useRef<HTMLInputElement>(null);
   const normalInputRef = useRef<HTMLInputElement>(null);
   const roughnessInputRef = useRef<HTMLInputElement>(null);
+  const groundTexInputRef = useRef<HTMLInputElement>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -193,6 +196,11 @@ export default function App() {
       const found = PLANT_PRESETS.find((p) => p.id === presetId);
       if (found) {
         commitParams(() => ({ ...found.params }));
+        if (found.params.archetype === 'aquatic') {
+          setSceneSettings((prev) => ({ ...prev, ground: 'water' }));
+        } else if (found.params.archetype === 'cactus') {
+          setSceneSettings((prev) => ({ ...prev, ground: 'sand' }));
+        }
       }
     },
     [commitParams]
@@ -404,6 +412,25 @@ export default function App() {
       showToast(`Applied ${bundle.label}`);
     },
     [commitParams, showToast]
+  );
+
+  const handleLoadGroundTexture = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        setSceneSettings((prev) => ({
+          ...prev,
+          ground: 'custom',
+          customGroundUrl: String(reader.result),
+        }));
+        showToast(`Loaded ground texture: ${file.name}`);
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    },
+    [showToast]
   );
 
   const handleStats = useCallback((nextStats: MeshStats) => {
@@ -668,6 +695,8 @@ export default function App() {
                           { label: 'Broadleaf', value: 'broadleaf' },
                           { label: 'Woody Bush', value: 'bush' },
                           { label: 'Trailing Vine', value: 'vine' },
+                          { label: 'Moss Mound', value: 'moss' },
+                          { label: 'Water Plant', value: 'aquatic' },
                           { label: 'Succulent', value: 'succulent' },
                           { label: 'Desert Cactus', value: 'cactus' },
                         ]}
@@ -1024,6 +1053,8 @@ export default function App() {
                           { label: 'Ribbed Grass', value: 'ribbed' },
                           { label: 'Veined Leaf', value: 'veined' },
                           { label: 'Serrated Fern', value: 'serrated' },
+                          { label: 'Velvet Moss', value: 'moss' },
+                          { label: 'Woody Bark', value: 'bark' },
                           { label: 'Smooth Waxy', value: 'smooth' },
                         ]}
                         onChange={(v) => updateParam('textureStyle', v)}
@@ -1345,10 +1376,79 @@ export default function App() {
                           { label: 'Studio Grid', value: 'grid' },
                           { label: 'Rich Soil', value: 'soil' },
                           { label: 'Meadow Moss', value: 'meadow' },
+                          { label: 'Pond Water', value: 'water' },
+                          { label: 'Desert Sand', value: 'sand' },
+                          { label: 'Forest Bark', value: 'bark' },
+                          { label: 'Custom Image', value: 'custom' },
                           { label: 'None', value: 'none' },
                         ]}
                         onChange={(v) => updateScene('ground', v)}
                       />
+                      {sceneSettings.ground !== 'none' && (
+                        <>
+                          <GlassSlider
+                            label="Ground Tile"
+                            value={sceneSettings.groundRepeat}
+                            min={1}
+                            max={12}
+                            step={0.5}
+                            onChange={(v) => updateScene('groundRepeat', v)}
+                          />
+                          <div className="tex-slot-row">
+                            <div
+                              className="tex-thumb"
+                              style={
+                                sceneSettings.customGroundUrl
+                                  ? { backgroundImage: `url(${sceneSettings.customGroundUrl})` }
+                                  : undefined
+                              }
+                            >
+                              {!sceneSettings.customGroundUrl && (
+                                <ImageSquare size={14} weight="duotone" />
+                              )}
+                            </div>
+                            <div className="tex-slot-meta">
+                              <span className="tex-slot-name">Ground Image</span>
+                              <span className="tex-slot-status">
+                                {sceneSettings.customGroundUrl ? 'Custom active' : 'Upload PNG/JPG'}
+                              </span>
+                            </div>
+                            <div className="tex-slot-actions">
+                              <button
+                                type="button"
+                                className="tex-mini-btn"
+                                onClick={() => groundTexInputRef.current?.click()}
+                              >
+                                <UploadSimple size={12} weight="duotone" />
+                                Load
+                              </button>
+                              {sceneSettings.customGroundUrl && (
+                                <button
+                                  type="button"
+                                  className="tex-mini-btn danger"
+                                  onClick={() =>
+                                    setSceneSettings((prev) => ({
+                                      ...prev,
+                                      customGroundUrl: null,
+                                      ground: 'grid',
+                                    }))
+                                  }
+                                  title="Clear Ground Texture"
+                                >
+                                  <Trash size={12} weight="duotone" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <input
+                            ref={groundTexInputRef}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            style={{ display: 'none' }}
+                            onChange={handleLoadGroundTexture}
+                          />
+                        </>
+                      )}
                     </GlassSection>
 
                     <GlassSection

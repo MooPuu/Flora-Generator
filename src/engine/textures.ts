@@ -261,6 +261,62 @@ export function getBotanicalTextures(
         hCtx.stroke();
       }
     }
+  } else if (style === 'bark') {
+    normalStrength = 3.8;
+    // Deep furrowed organic tree bark ridges
+    ctx.fillStyle = '#d8d0c8';
+    ctx.fillRect(0, 0, size, size);
+    rCtx.fillStyle = '#cfcfcf';
+    rCtx.fillRect(0, 0, size, size);
+
+    const furrows = 42;
+    for (let i = 0; i < furrows; i++) {
+      const baseX = (i / furrows) * size;
+      const isDeep = i % 3 === 0;
+      ctx.strokeStyle = isDeep ? 'rgba(28,18,12,0.42)' : 'rgba(255,248,238,0.22)';
+      ctx.lineWidth = (isDeep ? 6.5 : 4.2) * scale;
+      ctx.beginPath();
+      hCtx.strokeStyle = isDeep ? '#343434' : '#d6d6d6';
+      hCtx.lineWidth = (isDeep ? 8.5 : 5.5) * scale;
+      hCtx.beginPath();
+
+      for (let y = 0; y <= size; y += Math.max(8, Math.round(16 * scale))) {
+        const wobble = Math.sin(y * 0.025 / scale + i * 1.9) * 9 * scale + (hash2(i, y * 0.05) - 0.5) * 6 * scale;
+        if (y === 0) {
+          ctx.moveTo(baseX + wobble, y);
+          hCtx.moveTo(baseX + wobble, y);
+        } else {
+          ctx.lineTo(baseX + wobble, y);
+          hCtx.lineTo(baseX + wobble, y);
+        }
+      }
+      ctx.stroke();
+      hCtx.stroke();
+    }
+  } else if (style === 'moss') {
+    normalStrength = 3.2;
+    // Velvety spongy moss carpet micro-clusters
+    ctx.fillStyle = '#e8f0e4';
+    ctx.fillRect(0, 0, size, size);
+    rCtx.fillStyle = '#d8d8d8';
+    rCtx.fillRect(0, 0, size, size);
+
+    const dots = Math.round(1200 * Math.min(2, scale));
+    for (let i = 0; i < dots; i++) {
+      const x = hash2(i, 2.1) * size;
+      const y = hash2(i, 5.7) * size;
+      const rad = (2.5 + hash2(i, 8.4) * 7.5) * scale;
+      const bright = hash2(i, 1.7) > 0.45;
+      ctx.fillStyle = bright ? 'rgba(255,255,255,0.22)' : 'rgba(18,38,16,0.2)';
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+
+      hCtx.fillStyle = bright ? 'rgba(225,225,225,0.55)' : 'rgba(55,55,55,0.55)';
+      hCtx.beginPath();
+      hCtx.arc(x, y, rad, 0, Math.PI * 2);
+      hCtx.fill();
+    }
   } else {
     normalStrength = 1.4;
     const grad = ctx.createRadialGradient(

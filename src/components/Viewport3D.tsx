@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { generatePlant, GeneratedPlantResult } from '../engine/generator';
+import { getBotanicalTextures, getCustomTexture } from '../engine/textures';
 import { CameraAngle, LodLevel, MeshStats, PlantParams, SceneSettings, ThemeMode } from '../engine/types';
 
 export interface ViewportHandle {
@@ -136,6 +137,7 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
   const groundRef = useRef<{
     disc: THREE.Mesh;
     grid: THREE.GridHelper;
+    defaultTex: THREE.CanvasTexture;
   } | null>(null);
   const sceneSettingsRef = useRef(sceneSettings);
   sceneSettingsRef.current = sceneSettings;
@@ -384,7 +386,7 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
     (grid.material as THREE.Material).opacity = 0.28;
     scene.add(grid);
 
-    groundRef.current = { disc, grid };
+    groundRef.current = { disc, grid, defaultTex: groundDetailTex };
 
     const onResize = () => {
       if (!container) return;
@@ -492,25 +494,89 @@ export const Viewport3D = forwardRef<ViewportHandle, Viewport3DProps>(function V
     renderer.toneMappingExposure = sceneSettings.exposure;
 
     const discMat = ground.disc.material as THREE.MeshStandardMaterial;
+    const rep = sceneSettings.groundRepeat || 4;
+    ground.defaultTex.repeat.set(rep, rep);
+
     if (sceneSettings.ground === 'none') {
       ground.disc.visible = false;
       ground.grid.visible = false;
+    } else if (sceneSettings.ground === 'custom' && sceneSettings.customGroundUrl) {
+      ground.disc.visible = true;
+      ground.grid.visible = false;
+      const customTex = getCustomTexture(sceneSettings.customGroundUrl, true, rep, rep);
+      discMat.map = customTex;
+      discMat.normalMap = null;
+      discMat.color.setHex(0xffffff);
+      discMat.roughness = 0.85;
+      discMat.metalness = 0.0;
+      discMat.needsUpdate = true;
+    } else if (sceneSettings.ground === 'water') {
+      ground.disc.visible = true;
+      ground.grid.visible = false;
+      discMat.map = ground.defaultTex;
+      discMat.normalMap = null;
+      discMat.color.setHex(isDark ? 0x103542 : 0x2b758c);
+      discMat.roughness = 0.1;
+      discMat.metalness = 0.22;
+      discMat.needsUpdate = true;
+    } else if (sceneSettings.ground === 'sand') {
+      ground.disc.visible = true;
+      ground.grid.visible = false;
+      discMat.map = ground.defaultTex;
+      discMat.normalMap = null;
+      discMat.color.setHex(isDark ? 0x5c4c36 : 0xd9c298);
+      discMat.roughness = 0.94;
+      discMat.metalness = 0.0;
+      discMat.needsUpdate = true;
+    } else if (sceneSettings.ground === 'bark') {
+      ground.disc.visible = true;
+      ground.grid.visible = false;
+      const barkSet = getBotanicalTextures('bark', 512);
+      barkSet.map.repeat.set(rep, rep);
+      barkSet.normalMap.repeat.set(rep, rep);
+      discMat.map = barkSet.map;
+      discMat.normalMap = barkSet.normalMap;
+      discMat.color.setHex(isDark ? 0x4f3b2b : 0x8a694e);
+      discMat.roughness = 0.88;
+      discMat.metalness = 0.0;
+      discMat.needsUpdate = true;
     } else if (sceneSettings.ground === 'grid') {
       ground.disc.visible = true;
-      discMat.color.setHex(isDark ? 0x162027 : 0xdce6ee);
       ground.grid.visible = true;
+      discMat.map = ground.defaultTex;
+      discMat.normalMap = null;
+      discMat.color.setHex(isDark ? 0x162027 : 0xdce6ee);
+      discMat.roughness = 0.9;
+      discMat.metalness = 0.0;
+      discMat.needsUpdate = true;
     } else if (sceneSettings.ground === 'soil') {
       ground.disc.visible = true;
+      ground.grid.visible = false;
+      discMat.map = ground.defaultTex;
+      discMat.normalMap = null;
       discMat.color.setHex(isDark ? 0x2e241b : 0x7a6550);
-      ground.grid.visible = false;
+      discMat.roughness = 0.94;
+      discMat.metalness = 0.0;
+      discMat.needsUpdate = true;
     } else {
+      // meadow moss
       ground.disc.visible = true;
-      discMat.color.setHex(isDark ? 0x21331f : 0x62874c);
       ground.grid.visible = false;
+      const mossSet = getBotanicalTextures('moss', 512);
+      mossSet.map.repeat.set(rep, rep);
+      mossSet.normalMap.repeat.set(rep, rep);
+      discMat.map = mossSet.map;
+      discMat.normalMap = mossSet.normalMap;
+      discMat.color.setHex(isDark ? 0x243b21 : 0x5c8547);
+      discMat.roughness = 0.88;
+      discMat.metalness = 0.0;
+      discMat.needsUpdate = true;
     }
   }, [
     sceneSettings.lighting,
     sceneSettings.ground,
+    sceneSettings.customGroundUrl,
+    sceneSettings.groundRepeat,
     sceneSettings.sunAzimuth,
     sceneSettings.sunElevation,
     sceneSettings.exposure,

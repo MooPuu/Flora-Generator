@@ -1639,6 +1639,193 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
         }
       }
     }
+  } else if (params.archetype === 'moss') {
+    // Organic bumpy velvety moss cushion mounds + hundreds of fine micro-moss sprigs
+    const moundCount = Math.max(2, Math.min(10, Math.round(count / 24)));
+    const tmpC = new THREE.Color();
+
+    for (let m = 0; m < moundCount; m++) {
+      const [mx, mz] =
+        m === 0
+          ? [0, 0]
+          : sampleRootPosition(rng, params.patchShape, params.spreadRadius * 0.82, params.clumpTightness, m, moundCount);
+      const mRad = (0.28 + rng() * 0.34) * Math.max(0.4, params.spreadRadius * 0.85);
+      const mH = effHeight * (0.42 + rng() * 0.45);
+      const rRings = lod === 2 ? 4 : 6;
+      const rSlices = lod === 2 ? 12 : 18;
+      const windPhase = rng() * Math.PI * 2;
+      const mRows: number[][] = [];
+
+      for (let r = 0; r < rRings; r++) {
+        const frac = 1 - r / rRings; // 1 at ground rim -> small near top
+        const phi = (r / rRings) * (Math.PI * 0.46);
+        const ring: number[] = [];
+        for (let s = 0; s < rSlices; s++) {
+          const a = (s / rSlices) * Math.PI * 2;
+          const bump = 1 + 0.14 * Math.sin(a * 3 + m * 2.1) + 0.08 * Math.cos(a * 5 + r * 1.4);
+          const rad = mRad * Math.cos(phi) * bump;
+          const vx = mx + Math.cos(a) * rad;
+          const vz = mz + Math.sin(a) * rad;
+          const vy = Math.max(0, mH * Math.sin(phi) * (0.92 + 0.16 * Math.sin(a * 4 + m)));
+          const t = Math.min(1, vy / Math.max(0.05, mH));
+          sampleBotanicalColor(t, baseCol, midCol, tipCol, (rng() - 0.5) * 0.04, 0, (rng() - 0.5) * 0.06, params.aoStrength, tmpC);
+          ring.push(foliageBuilder.addVertex(vx, vy, vz, (Math.cos(a) * frac) * 0.5 + 0.5, (Math.sin(a) * frac) * 0.5 + 0.5, tmpC.r, tmpC.g, tmpC.b, 0.04, windPhase));
+        }
+        mRows.push(ring);
+      }
+      sampleBotanicalColor(1, baseCol, midCol, tipCol, 0, 0, 0.05, params.aoStrength, tmpC);
+      const topIdx = foliageBuilder.addVertex(mx, mH * 1.03, mz, 0.5, 0.5, tmpC.r, tmpC.g, tmpC.b, 0.04, windPhase);
+      for (let r = 0; r < mRows.length - 1; r++) {
+        for (let s = 0; s < rSlices; s++) {
+          const sn = (s + 1) % rSlices;
+          foliageBuilder.addQuad(mRows[r][s], mRows[r][sn], mRows[r + 1][sn], mRows[r + 1][s]);
+        }
+      }
+      const lastRow = mRows[mRows.length - 1];
+      for (let s = 0; s < rSlices; s++) {
+        foliageBuilder.addTri(lastRow[s], lastRow[(s + 1) % rSlices], topIdx);
+      }
+
+      // Fuzzy moss sprigs sprouting across the mound surface
+      const sprigs = Math.max(12, Math.round((count / moundCount) * (lod === 2 ? 0.45 : 1)));
+      for (let sp = 0; sp < sprigs; sp++) {
+        const a = rng() * Math.PI * 2;
+        const d = Math.pow(rng(), 0.65) * mRad * 0.92;
+        const sy = Math.max(0, mH * Math.sqrt(Math.max(0, 1 - (d / mRad) * (d / mRad))));
+        const sx = mx + Math.cos(a) * d;
+        const sz = mz + Math.sin(a) * d;
+        appendBlade(
+          foliageBuilder,
+          new THREE.Vector3(sx, sy * 0.92, sz),
+          rng() * Math.PI * 2,
+          0.12 + rng() * 0.55,
+          Math.max(0.05, effHeight * (0.2 + rng() * 0.25)),
+          Math.max(0.014, effWidth * (0.65 + rng() * 0.5)),
+          0.85,
+          3,
+          0.35 + effDroop * 0.3,
+          0.15,
+          0.3,
+          0.35,
+          baseCol,
+          midCol,
+          tipCol,
+          (rng() - 0.5) * params.colorVariation * 0.3,
+          (rng() - 0.5) * params.colorVariation * 0.4,
+          (rng() - 0.5) * params.colorVariation * 0.35,
+          params.aoStrength * 0.5,
+          rng() * Math.PI * 2,
+          { widthCols: 3, windScale: 0.35 }
+        );
+      }
+    }
+  } else if (params.archetype === 'aquatic') {
+    // Water plants: floating V-notched Lily Pads with upturned rims + underwater stems (or tall swaying kelp ribbons)
+    const tmpC = new THREE.Color();
+    const isKelp = params.height > 0.95;
+
+    if (isKelp) {
+      // Swaying underwater kelp / pondweed ribbons
+      for (let i = 0; i < count; i++) {
+        const [rx, rz] = sampleRootPosition(rng, params.patchShape, params.spreadRadius, params.clumpTightness, i, count);
+        const hVar = 1 - params.heightVariance * 0.5 + rng() * params.heightVariance;
+        const kH = Math.max(0.4, effHeight * hVar);
+        appendBlade(
+          foliageBuilder,
+          new THREE.Vector3(rx, 0, rz),
+          rng() * Math.PI * 2,
+          (0.06 + rng() * 0.28) * params.tiltSpread,
+          kH,
+          effWidth * (0.8 + rng() * 0.45),
+          params.taper,
+          Math.max(6, segments),
+          effDroop * (0.65 + rng() * 0.5),
+          params.curl,
+          params.twist * (rng() - 0.5) * 3.0,
+          params.vFold,
+          baseCol,
+          midCol,
+          tipCol,
+          (rng() - 0.5) * params.colorVariation * 0.3,
+          (rng() - 0.5) * params.colorVariation * 0.4,
+          (rng() - 0.5) * params.colorVariation * 0.35,
+          params.aoStrength * 0.45,
+          rng() * Math.PI * 2,
+          {
+            widthCols: lod === 0 ? 5 : 3,
+            lateralBend: (rng() - 0.5) * 0.55,
+            edgeWave: 0.22,
+          }
+        );
+      }
+    } else {
+      // Floating V-notched Water Lily Pads resting on the water surface
+      const padSlices = lod === 2 ? 14 : 24;
+      for (let i = 0; i < count; i++) {
+        const [px, pz] = sampleRootPosition(rng, params.patchShape, params.spreadRadius, params.clumpTightness * 0.4, i, count);
+        const padR = Math.max(0.09, effWidth * (0.68 + rng() * 0.55));
+        const notchAngle = rng() * Math.PI * 2;
+        const notchGap = 0.24 + rng() * 0.14; // classic lily pad V-cutout
+        const yOff = 0.015 + i * 0.0012; // tiny stagger to prevent z-fighting
+        const windPhase = rng() * Math.PI * 2;
+        const hueJ = (rng() - 0.5) * params.colorVariation * 0.28;
+        const satJ = (rng() - 0.5) * params.colorVariation * 0.35;
+        const litJ = (rng() - 0.5) * params.colorVariation * 0.28;
+
+        sampleBotanicalColor(0.2, baseCol, midCol, tipCol, hueJ, satJ, litJ, params.aoStrength * 0.35, tmpC);
+        const centerIdx = foliageBuilder.addVertex(px, yOff, pz, 0.5, 0.5, tmpC.r, tmpC.g, tmpC.b, 0.06, windPhase);
+
+        const midRing: number[] = [];
+        const outerRing: number[] = [];
+        const sweep = Math.PI * 2 - notchGap;
+
+        for (let s = 0; s <= padSlices; s++) {
+          const frac = s / padSlices;
+          const a = notchAngle + notchGap * 0.5 + frac * sweep;
+          const ca = Math.cos(a);
+          const sa = Math.sin(a);
+          const rimWave = 1 + 0.035 * Math.sin(a * 6 + i);
+          const rimLift = padR * 0.08 * params.vFold;
+
+          sampleBotanicalColor(0.6, baseCol, midCol, tipCol, hueJ, satJ, litJ, params.aoStrength * 0.2, tmpC);
+          midRing.push(
+            foliageBuilder.addVertex(
+              px + ca * padR * 0.55 * rimWave,
+              yOff + rimLift * 0.2,
+              pz + sa * padR * 0.55 * rimWave,
+              0.5 + ca * 0.28,
+              0.5 + sa * 0.28,
+              tmpC.r,
+              tmpC.g,
+              tmpC.b,
+              0.08,
+              windPhase
+            )
+          );
+
+          sampleBotanicalColor(1.0, baseCol, midCol, tipCol, hueJ, satJ, litJ, 0, tmpC);
+          outerRing.push(
+            foliageBuilder.addVertex(
+              px + ca * padR * rimWave,
+              yOff + rimLift,
+              pz + sa * padR * rimWave,
+              0.5 + ca * 0.5,
+              0.5 + sa * 0.5,
+              tmpC.r,
+              tmpC.g,
+              tmpC.b,
+              0.1,
+              windPhase
+            )
+          );
+        }
+
+        for (let s = 0; s < padSlices; s++) {
+          foliageBuilder.addTri(centerIdx, midRing[s], midRing[s + 1]);
+          foliageBuilder.addQuad(midRing[s], outerRing[s], outerRing[s + 1], midRing[s + 1]);
+        }
+      }
+    }
   }
 
   // Sculpted 3D Flowers layer

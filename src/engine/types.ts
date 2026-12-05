@@ -6,12 +6,14 @@ export type PlantArchetype =
   | 'bush'
   | 'reed'
   | 'vine'
-  | 'cactus';
+  | 'cactus'
+  | 'moss'
+  | 'aquatic';
 export type PatchShape = 'clump' | 'circle' | 'square' | 'ring';
-export type TextureStyle = 'smooth' | 'ribbed' | 'veined' | 'serrated';
+export type TextureStyle = 'smooth' | 'ribbed' | 'veined' | 'serrated' | 'bark' | 'moss';
 export type TextureResolution = 256 | 512 | 1024 | 2048;
 export type LightingPreset = 'studio' | 'daylight' | 'golden' | 'twilight';
-export type GroundStyle = 'soil' | 'meadow' | 'grid' | 'none';
+export type GroundStyle = 'soil' | 'meadow' | 'water' | 'sand' | 'bark' | 'grid' | 'custom' | 'none';
 export type ThemeMode = 'dark' | 'light';
 export type LodLevel = 0 | 1 | 2;
 export type CameraAngle = 'threeQuarter' | 'front' | 'top' | 'low';
@@ -95,6 +97,8 @@ export interface SceneSettings {
   sunElevation: number;     // 10..85 deg
   exposure: number;         // 0.6..1.8
   ground: GroundStyle;
+  customGroundUrl: string | null;
+  groundRepeat: number;     // 1..12 UV tile repeat
   transparentBg: boolean;
   exportScale: ExportScale;
 }
