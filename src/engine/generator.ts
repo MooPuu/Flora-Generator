@@ -1457,11 +1457,118 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
       }
     }
   } else if (params.archetype === 'cactus') {
-    // Fluted multi-ribbed 3D desert cactus columns with rounded domes
+    // Fluted multi-ribbed 3D desert cacti with curved branching arms & fine 3D spines
     const ribs = lod === 2 ? 8 : 12;
     const radSegs = ribs * 2;
-    const hSegs = Math.max(5, segments);
+    const hSegs = Math.max(6, segments);
     const tmpC = new THREE.Color();
+    const spineCol = stemCol.clone();
+
+    const appendRibbedColumn = (
+      pts: THREE.Vector3[],
+      baseR: number,
+      yaw: number,
+      hueJ: number,
+      satJ: number,
+      litJ: number,
+      windPhase: number,
+      addSpines: boolean
+    ) => {
+      const rings: number[][] = [];
+      const up = new THREE.Vector3(0, 1, 0);
+      const tan = new THREE.Vector3();
+      const sideV = new THREE.Vector3();
+      const binV = new THREE.Vector3();
+
+      for (let s = 0; s < pts.length; s++) {
+        const t = s / Math.max(1, pts.length - 1);
+        const pt = pts[s];
+        if (s < pts.length - 1) tan.subVectors(pts[s + 1], pt).normalize();
+        else if (s > 0) tan.subVectors(pt, pts[s - 1]).normalize();
+
+        if (Math.abs(tan.dot(up)) > 0.96) sideV.set(1, 0, 0).cross(tan).normalize();
+        else sideV.copy(up).cross(tan).normalize();
+        binV.copy(tan).cross(sideV).normalize();
+
+        // Plump column / barrel silhouette with rounded dome top
+        const dome = t > 0.78 ? Math.cos(((t - 0.78) / 0.22) * Math.PI * 0.46) : 1.0;
+        const swell = 0.82 + 0.24 * Math.sin(t * Math.PI);
+        const rBase = baseR * swell * dome;
+
+        sampleBotanicalColor(t, baseCol, midCol, tipCol, hueJ, satJ, litJ, params.aoStrength, tmpC);
+        const ww = Math.pow(Math.max(0, pt.y), 1.4) * 0.1;
+
+        const ring: number[] = [];
+        for (let k = 0; k < radSegs; k++) {
+          const a = (k / radSegs) * Math.PI * 2 + yaw;
+          const ca = Math.cos(a);
+          const sa = Math.sin(a);
+          const isRidge = k % 2 === 0;
+          const ribFactor = isRidge ? 1.0 + params.vFold * 0.26 : 1.0 - params.vFold * 0.17;
+          const rad = rBase * ribFactor;
+          const shade = isRidge ? 1.08 : 0.82;
+
+          const dirX = sideV.x * ca + binV.x * sa;
+          const dirY = sideV.y * ca + binV.y * sa;
+          const dirZ = sideV.z * ca + binV.z * sa;
+
+          const vx = pt.x + dirX * rad;
+          const vy = pt.y + dirY * rad;
+          const vz = pt.z + dirZ * rad;
+
+          ring.push(
+            foliageBuilder.addVertex(
+              vx,
+              vy,
+              vz,
+              k / radSegs,
+              t,
+              Math.min(1, tmpC.r * shade),
+              Math.min(1, tmpC.g * shade),
+              Math.min(1, tmpC.b * shade),
+              ww,
+              windPhase
+            )
+          );
+
+          // Delicate 3D spine needles radiating from rib ridges
+          if (addSpines && isRidge && lod < 2 && s > 0 && s < pts.length - 1 && (k % 4 === 0 || lod === 0)) {
+            const spLen = baseR * 0.24;
+            const spW = Math.max(0.0025, baseR * 0.022);
+            const v0 = stemBuilder.addVertex(vx - tan.x * spW, vy - tan.y * spW, vz - tan.z * spW, 0, 0, spineCol.r, spineCol.g, spineCol.b, ww, windPhase);
+            const v1 = stemBuilder.addVertex(vx + tan.x * spW, vy + tan.y * spW, vz + tan.z * spW, 1, 0, spineCol.r, spineCol.g, spineCol.b, ww, windPhase);
+            const v2 = stemBuilder.addVertex(vx + dirX * spLen, vy + dirY * spLen + spLen * 0.25, vz + dirZ * spLen, 0.5, 1, spineCol.r * 1.08, spineCol.g * 1.08, spineCol.b * 1.05, ww, windPhase);
+            stemBuilder.addTri(v0, v1, v2);
+          }
+        }
+        rings.push(ring);
+      }
+
+      const lastPt = pts[pts.length - 1];
+      const apexIdx = foliageBuilder.addVertex(
+        lastPt.x,
+        lastPt.y + baseR * 0.18,
+        lastPt.z,
+        0.5,
+        1,
+        Math.min(1, tmpC.r * 1.05),
+        Math.min(1, tmpC.g * 1.05),
+        Math.min(1, tmpC.b * 1.05),
+        Math.pow(Math.max(0, lastPt.y), 1.4) * 0.1,
+        windPhase
+      );
+
+      for (let s = 0; s < rings.length - 1; s++) {
+        for (let k = 0; k < radSegs; k++) {
+          const kn = (k + 1) % radSegs;
+          foliageBuilder.addQuad(rings[s][k], rings[s][kn], rings[s + 1][kn], rings[s + 1][k]);
+        }
+      }
+      const topRing = rings[rings.length - 1];
+      for (let k = 0; k < radSegs; k++) {
+        foliageBuilder.addTri(topRing[k], topRing[(k + 1) % radSegs], apexIdx);
+      }
+    };
 
     for (let i = 0; i < count; i++) {
       const [rx, rz] = sampleRootPosition(
@@ -1475,87 +1582,61 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
       const isHero = i === 0;
       const hVar = isHero ? 1.12 : 0.48 + rng() * (0.55 + params.heightVariance * 0.4);
       const colH = Math.max(0.22, effHeight * hVar);
-      const baseR = Math.max(0.05, effWidth * (isHero ? 0.58 : 0.36 + rng() * 0.22));
-      const tilt = isHero ? 0.04 : (0.08 + rng() * 0.26) * params.tiltSpread;
+      const baseR = Math.max(0.055, effWidth * (isHero ? 0.58 : 0.36 + rng() * 0.24));
+      const tilt = isHero ? 0.03 : (0.06 + rng() * 0.24) * params.tiltSpread;
       const yaw = (i / Math.max(1, count)) * Math.PI * 2 + (rng() - 0.5) * 0.5;
       const windPhase = rng() * Math.PI * 2;
-      const hueJ = (rng() - 0.5) * params.colorVariation * 0.24;
-      const satJ = (rng() - 0.5) * params.colorVariation * 0.3;
-      const litJ = (rng() - 0.5) * params.colorVariation * 0.22;
+      const hueJ = (rng() - 0.5) * params.colorVariation * 0.22;
+      const satJ = (rng() - 0.5) * params.colorVariation * 0.28;
+      const litJ = (rng() - 0.5) * params.colorVariation * 0.2;
 
-      const rings: number[][] = [];
+      const pts: THREE.Vector3[] = [];
       let cx = rx;
       let cy = 0;
       let cz = rz;
       const step = colH / hSegs;
-
       for (let s = 0; s <= hSegs; s++) {
         const t = s / hSegs;
-        const p = tilt * (1 - t * 0.45) + effDroop * 0.14 * t * t;
+        const p = tilt * (1 - t * 0.45) + effDroop * 0.12 * t * t;
         if (s > 0) {
           cx += Math.cos(yaw) * Math.sin(p) * step;
           cy += Math.cos(p) * step;
           cz += Math.sin(yaw) * Math.sin(p) * step;
         }
-
-        // Plump column silhouette with rounded dome top
-        const dome = t > 0.8 ? Math.cos(((t - 0.8) / 0.2) * Math.PI * 0.46) : 1.0;
-        const swell = 0.86 + 0.18 * Math.sin(t * Math.PI);
-        const rBase = baseR * swell * dome;
-
-        sampleBotanicalColor(t, baseCol, midCol, tipCol, hueJ, satJ, litJ, params.aoStrength, tmpC);
-        const ww = Math.pow(Math.max(0, cy), 1.4) * 0.12;
-
-        const ring: number[] = [];
-        for (let k = 0; k < radSegs; k++) {
-          const a = (k / radSegs) * Math.PI * 2 + yaw;
-          // Alternating fluted cactus ribs & recessed grooves
-          const isRidge = k % 2 === 0;
-          const ribFactor = isRidge ? 1.0 + params.vFold * 0.24 : 1.0 - params.vFold * 0.16;
-          const rad = rBase * ribFactor;
-          const shade = isRidge ? 1.07 : 0.84;
-
-          ring.push(
-            foliageBuilder.addVertex(
-              cx + Math.cos(a) * rad,
-              cy,
-              cz + Math.sin(a) * rad,
-              k / radSegs,
-              t,
-              Math.min(1, tmpC.r * shade),
-              Math.min(1, tmpC.g * shade),
-              Math.min(1, tmpC.b * shade),
-              ww,
-              windPhase
-            )
-          );
-        }
-        rings.push(ring);
+        pts.push(new THREE.Vector3(cx, cy, cz));
       }
 
-      // Close top dome apex
-      const apexIdx = foliageBuilder.addVertex(
-        cx,
-        cy + baseR * 0.22,
-        cz,
-        0.5,
-        1,
-        Math.min(1, tmpC.r * 1.05),
-        Math.min(1, tmpC.g * 1.05),
-        Math.min(1, tmpC.b * 1.05),
-        Math.pow(Math.max(0, cy), 1.4) * 0.12,
-        windPhase
-      );
+      appendRibbedColumn(pts, baseR, yaw, hueJ, satJ, litJ, windPhase, true);
 
-      for (let s = 0; s < rings.length - 1; s++) {
-        for (let k = 0; k < radSegs; k++) {
-          const kn = (k + 1) % radSegs;
-          foliageBuilder.addQuad(rings[s][k], rings[s][kn], rings[s + 1][kn], rings[s + 1][k]);
+      // Iconic curved Saguaro arms when stemHeight > 0.15 and column is tall enough
+      if (params.stemHeight > 0.15 && colH > 0.85 && (isHero || i < 3)) {
+        const armCount = Math.min(3, Math.max(1, Math.round(params.stemHeight * 4)));
+        for (let a = 0; a < armCount; a++) {
+          const attachFrac = 0.38 + (a / Math.max(1, armCount)) * 0.24 + (rng() - 0.5) * 0.06;
+          const aIdx = Math.min(pts.length - 2, Math.max(1, Math.floor(attachFrac * (pts.length - 1))));
+          const start = pts[aIdx];
+          const armYaw = yaw + (a * Math.PI * 2) / armCount + (rng() - 0.5) * 0.5;
+          const armReach = baseR * (1.8 + rng() * 0.8);
+          const armRise = colH * (0.34 + rng() * 0.18);
+          const armR = baseR * 0.72;
+
+          // Smooth elbow curve: outward horizontally then sweeping vertically upward
+          const armPts: THREE.Vector3[] = [];
+          const aSegs = 6;
+          for (let k = 0; k <= aSegs; k++) {
+            const kt = k / aSegs;
+            const out = Math.sin(Math.min(1, kt * 1.6) * Math.PI * 0.5) * armReach;
+            const upY = Math.pow(kt, 1.85) * armRise;
+            armPts.push(
+              new THREE.Vector3(
+                start.x + Math.cos(armYaw) * out,
+                start.y + upY,
+                start.z + Math.sin(armYaw) * out
+              )
+            );
+          }
+          appendRibbedColumn(armPts, armR, armYaw, hueJ, satJ, litJ, windPhase, true);
         }
-      }
-      const topRing = rings[rings.length - 1];
-      for (let k = 0; k < radSegs; k++) {
-        foliageBuilder.addTri(topRing[k], topRing[(k + 1) % radSegs], apexIdx);
       }
     }
   }

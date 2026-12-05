@@ -815,9 +815,10 @@ export default function App() {
                     {(params.archetype === 'fern' ||
                       params.archetype === 'broadleaf' ||
                       params.archetype === 'bush' ||
-                      params.archetype === 'vine') && (
+                      params.archetype === 'vine' ||
+                      params.archetype === 'cactus') && (
                       <GlassSection
-                        title="Frond & Stem Detail"
+                        title={params.archetype === 'cactus' ? 'Cactus Arms' : 'Frond & Stem Detail'}
                         icon={<Leaf size={14} weight="duotone" />}
                         defaultOpen={false}
                       >
@@ -839,16 +840,18 @@ export default function App() {
                             onChange={(v) => updateParam('leafPairs', v)}
                           />
                         )}
+                        {params.archetype !== 'cactus' && (
+                          <GlassSlider
+                            label="Leaf Scale"
+                            value={params.leafSize}
+                            min={0.4}
+                            max={2.0}
+                            step={0.02}
+                            onChange={(v) => updateParam('leafSize', v)}
+                          />
+                        )}
                         <GlassSlider
-                          label="Leaf Scale"
-                          value={params.leafSize}
-                          min={0.4}
-                          max={2.0}
-                          step={0.02}
-                          onChange={(v) => updateParam('leafSize', v)}
-                        />
-                        <GlassSlider
-                          label="Stem Ratio"
+                          label={params.archetype === 'cactus' ? 'Arm Count' : 'Stem Ratio'}
                           value={params.stemHeight}
                           min={0}
                           max={0.75}
