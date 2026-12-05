@@ -8,6 +8,11 @@ import {
   MagnifyingGlass,
   Sparkle,
 } from '@phosphor-icons/react';
+import {
+  AMBIENTCG_BOTANICAL_CATALOG,
+  BotanicalTexCategory,
+  TEXTURELABS_BOTANICAL_LINKS,
+} from '../engine/textureCatalog';
 
 type ProviderTab = 'polyhaven' | 'ambientcg' | 'texturelabs';
 type LibraryQuality = '1k' | '2k' | '4k';
@@ -17,14 +22,7 @@ interface PolyHavenItem {
   name: string;
   thumb: string;
   tags: string[];
-}
-
-interface AmbientCGItem {
-  id: string;
-  name: string;
-  thumb: string;
-  url: string;
-  downloads: Record<string, string>; // '1K-JPG' | '2K-JPG' | '4K-JPG'
+  category: Exclude<BotanicalTexCategory, 'all'>;
 }
 
 export interface AppliedTextureBundle {
@@ -40,78 +38,35 @@ interface TextureLibraryModalProps {
   onApply: (bundle: AppliedTextureBundle) => void;
 }
 
-const AMBIENTCG_CURATED: Array<{ id: string; name: string; tags: string }> = [
-  { id: 'LeafSet030', name: 'Leaf Set 030', tags: 'leaf foliage green' },
-  { id: 'LeafSet027', name: 'Leaf Set 027', tags: 'leaf foliage autumn' },
-  { id: 'LeafSet024', name: 'Leaf Set 024', tags: 'leaf foliage tropical' },
-  { id: 'LeafSet022', name: 'Leaf Set 022', tags: 'leaf foliage fern' },
-  { id: 'LeafSet019', name: 'Leaf Set 019', tags: 'leaf foliage forest' },
-  { id: 'LeafSet015', name: 'Leaf Set 015', tags: 'leaf foliage shrub' },
-  { id: 'Grass001', name: 'Grass 001', tags: 'grass meadow lawn' },
-  { id: 'Grass004', name: 'Grass 004', tags: 'grass turf green' },
-  { id: 'Grass005', name: 'Grass 005', tags: 'grass dry prairie' },
-  { id: 'Grass008', name: 'Grass 008', tags: 'grass lush wild' },
-  { id: 'Moss001', name: 'Moss 001', tags: 'moss forest green' },
-  { id: 'Moss002', name: 'Moss 002', tags: 'moss woodland ground' },
-  { id: 'Moss003', name: 'Moss 003', tags: 'moss damp bark' },
-  { id: 'Bark001', name: 'Bark 001', tags: 'bark wood stem' },
-  { id: 'Bark007', name: 'Bark 007', tags: 'bark rough stem' },
-  { id: 'Bark012', name: 'Bark 012', tags: 'bark mossy tree' },
-  { id: 'Ground037', name: 'Forest Ground 037', tags: 'ground soil leaves' },
-  { id: 'Ground054', name: 'Meadow Soil 054', tags: 'ground dirt organic' },
+const CATEGORY_FILTERS: Array<{ id: BotanicalTexCategory; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'leaves', label: 'Leaves' },
+  { id: 'foliage', label: 'Foliage' },
+  { id: 'grass', label: 'Grass' },
+  { id: 'moss', label: 'Moss' },
+  { id: 'bark', label: 'Bark' },
+  { id: 'ground', label: 'Ground' },
 ];
 
-const TEXTURELABS_CATEGORIES = [
-  {
-    name: 'Leaves & Foliage',
-    desc: 'High-res organic leaves, fronds, petals, and botanical cutouts.',
-    url: 'https://texturelabs.org/textures/nature/',
-    tag: 'Nature',
-  },
-  {
-    name: 'Bark & Wood',
-    desc: 'Detailed tree bark, stems, moss-covered wood, and fibrous surfaces.',
-    url: 'https://texturelabs.org/textures/wood/',
-    tag: 'Stems',
-  },
-  {
-    name: 'Soil & Moss Ground',
-    desc: 'Earthy dirt, grass turf, and organic forest floor detail maps.',
-    url: 'https://texturelabs.org/textures/ground/',
-    tag: 'Ground',
-  },
-  {
-    name: 'Organic & Surface Maps',
-    desc: 'Micro-grain, veins, grunge, and specular roughness overlays.',
-    url: 'https://texturelabs.org/textures/organic/',
-    tag: 'Micro Detail',
-  },
-];
-
-const BOTANICAL_KEYWORDS = [
-  'grass',
-  'leaf',
-  'leaves',
-  'moss',
-  'foliage',
-  'bark',
-  'fern',
-  'plant',
-  'forest',
-  'hedge',
-  'vine',
-  'meadow',
-  'mud',
-  'ground',
-];
+function classifyPolyHaven(id: string, tags: string[]): Exclude<BotanicalTexCategory, 'all'> | null {
+  const hay = `${id} ${tags.join(' ')}`.toLowerCase();
+  if (hay.includes('leaf') || hay.includes('leaves') || hay.includes('fern') || hay.includes('petal')) return 'leaves';
+  if (hay.includes('foliage') || hay.includes('hedge') || hay.includes('plant') || hay.includes('vine')) return 'foliage';
+  if (hay.includes('grass') || hay.includes('lawn') || hay.includes('meadow') || hay.includes('straw') || hay.includes('reed')) return 'grass';
+  if (hay.includes('moss') || hay.includes('lichen')) return 'moss';
+  if (hay.includes('bark') || hay.includes('tree') || hay.includes('wood') || hay.includes('log')) return 'bark';
+  if (hay.includes('forest') || hay.includes('soil') || hay.includes('mud') || hay.includes('dirt') || hay.includes('ground') || hay.includes('nature') || hay.includes('natural')) return 'ground';
+  return null;
+}
 
 export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
   open,
   onClose,
   onApply,
 }) => {
-  const [provider, setProvider] = useState<ProviderTab>('polyhaven');
+  const [provider, setProvider] = useState<ProviderTab>('ambientcg');
   const [quality, setQuality] = useState<LibraryQuality>('1k');
+  const [category, setCategory] = useState<BotanicalTexCategory>('all');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [applyingId, setApplyingId] = useState<string | null>(null);
@@ -124,7 +79,7 @@ export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
     setProvider(next);
   };
 
-  // Fetch Poly Haven botanical textures once when opened
+  // Fetch ALL relevant Poly Haven CC0 botanical & nature textures (uncapped!)
   useEffect(() => {
     if (!open || provider !== 'polyhaven' || polyItems.length > 0) return;
     let cancelled = false;
@@ -140,20 +95,29 @@ export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
         if (cancelled) return;
         const list: PolyHavenItem[] = [];
         for (const [id, meta] of Object.entries(data)) {
-          const allTags = [...(meta.tags ?? []), ...(meta.categories ?? []), id.toLowerCase()];
-          const isBotanical = allTags.some((t) =>
-            BOTANICAL_KEYWORDS.some((kw) => t.toLowerCase().includes(kw))
-          );
-          if (isBotanical) {
+          const allTags = [...(meta.tags ?? []), ...(meta.categories ?? [])];
+          const cat = classifyPolyHaven(id, allTags);
+          if (cat) {
             list.push({
               id,
               name: meta.name || id.replace(/_/g, ' '),
               thumb: `https://cdn.polyhaven.com/asset_img/thumbs/${id}.png?width=256&height=256`,
-              tags: meta.tags ?? [],
+              tags: allTags,
+              category: cat,
             });
           }
         }
-        setPolyItems(list.slice(0, 36));
+        // Prioritize leaves, foliage, grass, moss, bark before general ground
+        const rank: Record<Exclude<BotanicalTexCategory, 'all'>, number> = {
+          leaves: 0,
+          foliage: 1,
+          grass: 2,
+          moss: 3,
+          bark: 4,
+          ground: 5,
+        };
+        list.sort((a, b) => rank[a.category] - rank[b.category] || a.name.localeCompare(b.name));
+        setPolyItems(list);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Network error');
@@ -167,37 +131,35 @@ export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
     };
   }, [open, provider, polyItems.length]);
 
-  const acgItems: AmbientCGItem[] = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return AMBIENTCG_CURATED.filter(
-      (item) =>
-        !q ||
-        item.name.toLowerCase().includes(q) ||
-        item.id.toLowerCase().includes(q) ||
-        item.tags.includes(q)
-    ).map((item) => ({
-      id: item.id,
-      name: item.name,
-      thumb: `https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/${item.id}.png`,
-      url: `https://ambientcg.com/view?id=${item.id}`,
-      downloads: {
-        '1K-JPG': `https://ambientcg.com/get?file=${item.id}_1K-JPG.zip`,
-        '2K-JPG': `https://ambientcg.com/get?file=${item.id}_2K-JPG.zip`,
-        '4K-JPG': `https://ambientcg.com/get?file=${item.id}_4K-JPG.zip`,
-      },
-    }));
-  }, [query]);
-
   const filteredPoly = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return polyItems;
-    return polyItems.filter(
-      (item) =>
+    return polyItems.filter((item) => {
+      if (category !== 'all' && item.category !== category) return false;
+      if (!q) return true;
+      return (
         item.name.toLowerCase().includes(q) ||
         item.id.toLowerCase().includes(q) ||
         item.tags.some((t) => t.toLowerCase().includes(q))
-    );
-  }, [polyItems, query]);
+      );
+    });
+  }, [polyItems, query, category]);
+
+  const filteredAcg = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return AMBIENTCG_BOTANICAL_CATALOG.filter((item) => {
+      if (category !== 'all' && item.category !== category) return false;
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q) ||
+        item.tags.includes(q)
+      );
+    }).map((item) => ({
+      ...item,
+      thumb: `https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/${item.id}.png`,
+      zipUrl: `https://ambientcg.com/get?file=${item.id}_${quality.toUpperCase()}-JPG.zip`,
+    }));
+  }, [query, category, quality]);
 
   const handleApplyPolyHaven = async (item: PolyHavenItem) => {
     setApplyingId(item.id);
@@ -207,7 +169,9 @@ export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
       if (!res.ok) throw new Error('Could not fetch texture map URLs');
       const files = await res.json();
 
-      const pickMap = (node: Record<string, { jpg?: { url?: string }; png?: { url?: string } }> | undefined) => {
+      const pickMap = (
+        node: Record<string, { jpg?: { url?: string }; png?: { url?: string } }> | undefined
+      ) => {
         if (!node) return null;
         const qNode = node[quality] || node['2k'] || node['1k'];
         return qNode?.jpg?.url || qNode?.png?.url || null;
@@ -231,7 +195,7 @@ export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
     }
   };
 
-  const handleApplyAmbientCGPreview = (item: AmbientCGItem) => {
+  const handleApplyAmbientCG = (item: (typeof filteredAcg)[number]) => {
     onApply({
       albedoUrl: item.thumb,
       normalUrl: null,
@@ -243,7 +207,12 @@ export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
 
   if (!open) return null;
 
-  const acgQualityKey = `${quality.toUpperCase()}-JPG`;
+  const activeCount =
+    provider === 'ambientcg'
+      ? filteredAcg.length
+      : provider === 'polyhaven'
+        ? filteredPoly.length
+        : TEXTURELABS_BOTANICAL_LINKS.length;
 
   return (
     <div
@@ -260,9 +229,9 @@ export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
               <ImagesSquare size={16} weight="duotone" />
             </div>
             <div>
-              <div className="modal-title">Premade CC0 Texture Library</div>
+              <div className="modal-title">Premade CC0 Texture Library ({activeCount})</div>
               <div className="modal-sub">
-                Live textures from Poly Haven, ambientCG &amp; Texturelabs with selectable resolution
+                Botanical leaves, grass, moss, bark &amp; soil from ambientCG, Poly Haven &amp; Texturelabs
               </div>
             </div>
           </div>
@@ -276,17 +245,17 @@ export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
           <div className="glass-segmented" style={{ flex: 1 }}>
             <button
               type="button"
-              className={`glass-seg-btn ${provider === 'polyhaven' ? 'active' : ''}`}
-              onClick={() => handleSelectProvider('polyhaven')}
-            >
-              Poly Haven
-            </button>
-            <button
-              type="button"
               className={`glass-seg-btn ${provider === 'ambientcg' ? 'active' : ''}`}
               onClick={() => handleSelectProvider('ambientcg')}
             >
-              ambientCG
+              ambientCG ({AMBIENTCG_BOTANICAL_CATALOG.length})
+            </button>
+            <button
+              type="button"
+              className={`glass-seg-btn ${provider === 'polyhaven' ? 'active' : ''}`}
+              onClick={() => handleSelectProvider('polyhaven')}
+            >
+              Poly Haven{polyItems.length > 0 ? ` (${polyItems.length})` : ''}
             </button>
             <button
               type="button"
@@ -298,7 +267,7 @@ export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
           </div>
 
           {provider !== 'texturelabs' && (
-            <div className="glass-segmented" aria-label="Texture Download Quality">
+            <div className="glass-segmented" aria-label="Texture Quality">
               {(['1k', '2k', '4k'] as LibraryQuality[]).map((q) => (
                 <button
                   key={q}
@@ -313,29 +282,81 @@ export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
           )}
         </div>
 
+        {/* Category Filter Pills + Search */}
         {provider !== 'texturelabs' && (
-          <div className="tex-lib-search-wrap">
-            <MagnifyingGlass size={14} weight="duotone" className="tex-lib-search-icon" />
-            <input
-              type="text"
-              className="tex-lib-search"
-              placeholder={
-                provider === 'polyhaven'
-                  ? 'Filter Poly Haven textures (grass, moss, leaves, bark)...'
-                  : 'Search ambientCG (leaf, grass, moss, bark, foliage)...'
-              }
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
+          <>
+            <div className="tex-lib-cats">
+              {CATEGORY_FILTERS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`tex-cat-pill ${category === c.id ? 'active' : ''}`}
+                  onClick={() => setCategory(c.id)}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="tex-lib-search-wrap">
+              <MagnifyingGlass size={14} weight="duotone" className="tex-lib-search-icon" />
+              <input
+                type="text"
+                className="tex-lib-search"
+                placeholder="Search leaves, ivy, fern, grass, moss, bark, autumn, pine..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+          </>
         )}
 
         <div className="modal-body">
           {error && <div className="tex-lib-error">{error}</div>}
+          {loading && <div className="tex-lib-loading">Loading live CC0 textures...</div>}
 
-          {loading && <div className="tex-lib-loading">Loading CC0 textures...</div>}
+          {/* AMBIENTCG GRID (78 verified botanical CC0 textures) */}
+          {provider === 'ambientcg' && (
+            <div className="tex-lib-grid">
+              {filteredAcg.map((item) => (
+                <div key={item.id} className="tex-lib-card">
+                  <div
+                    className="tex-lib-card-img"
+                    style={{ backgroundImage: `url(${item.thumb})` }}
+                  />
+                  <div className="tex-lib-card-body">
+                    <div className="tex-lib-card-title" title={item.name}>
+                      {item.name}
+                    </div>
+                    <div className="btn-row-2">
+                      <button
+                        type="button"
+                        className="glass-action-btn primary"
+                        style={{ padding: '5px 6px', fontSize: '10px' }}
+                        onClick={() => handleApplyAmbientCG(item)}
+                      >
+                        <Sparkle size={12} weight="duotone" />
+                        Apply
+                      </button>
+                      <a
+                        className="glass-action-btn"
+                        style={{ padding: '5px 6px', fontSize: '10px', textDecoration: 'none' }}
+                        href={item.zipUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={`Download ${quality.toUpperCase()} PBR ZIP from ambientCG`}
+                      >
+                        <DownloadSimple size={12} weight="duotone" />
+                        {quality.toUpperCase()}
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
-          {/* POLY HAVEN GRID */}
+          {/* POLY HAVEN GRID (All live CC0 botanical & nature textures) */}
           {provider === 'polyhaven' && !loading && (
             <div className="tex-lib-grid">
               {filteredPoly.map((item) => (
@@ -364,62 +385,14 @@ export const TextureLibraryModal: React.FC<TextureLibraryModalProps> = ({
             </div>
           )}
 
-          {/* AMBIENTCG GRID */}
-          {provider === 'ambientcg' && !loading && (
-            <div className="tex-lib-grid">
-              {acgItems.map((item) => {
-                const zipLink =
-                  item.downloads[acgQualityKey] ||
-                  item.downloads['1K-JPG'] ||
-                  item.downloads['2K-JPG'] ||
-                  item.url;
-                return (
-                  <div key={item.id} className="tex-lib-card">
-                    <div
-                      className="tex-lib-card-img"
-                      style={{ backgroundImage: `url(${item.thumb})` }}
-                    />
-                    <div className="tex-lib-card-body">
-                      <div className="tex-lib-card-title" title={item.name}>
-                        {item.name}
-                      </div>
-                      <div className="btn-row-2">
-                        <button
-                          type="button"
-                          className="glass-action-btn primary"
-                          style={{ padding: '5px 6px', fontSize: '10px' }}
-                          onClick={() => handleApplyAmbientCGPreview(item)}
-                        >
-                          <Sparkle size={12} weight="duotone" />
-                          Apply
-                        </button>
-                        <a
-                          className="glass-action-btn"
-                          style={{ padding: '5px 6px', fontSize: '10px', textDecoration: 'none' }}
-                          href={zipLink}
-                          target="_blank"
-                          rel="noreferrer"
-                          title={`Download ${acgQualityKey} PBR ZIP from ambientCG`}
-                        >
-                          <DownloadSimple size={12} weight="duotone" />
-                          {quality.toUpperCase()}
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
           {/* TEXTURELABS CURATED LINKS */}
           {provider === 'texturelabs' && (
             <>
               <p className="hint-text">
-                Texturelabs provides free high-resolution botanical &amp; organic textures. Open a category below to download your preferred resolution, then drop or load the image in the <strong>Custom Textures</strong> slots in the Look tab.
+                Texturelabs provides free high-resolution botanical &amp; organic textures. Open a category below to download your preferred resolution, then load the image in the <strong>Custom Textures</strong> slots in the Look tab.
               </p>
               <div className="tex-lib-tl-grid">
-                {TEXTURELABS_CATEGORIES.map((cat) => (
+                {TEXTURELABS_BOTANICAL_LINKS.map((cat) => (
                   <div key={cat.name} className="guide-step">
                     <div className="guide-step-head">
                       <span className="guide-badge">TL</span>
