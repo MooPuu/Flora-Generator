@@ -217,15 +217,28 @@ export default function App() {
     commitParams((prev) => ({ ...prev, seed: nextSeed }));
   }, [commitParams]);
 
-  const presetOptions = useMemo(
-    () =>
-      PLANT_PRESETS.map((p) => ({
+  const presetOptions = useMemo(() => {
+    const order = [
+      'Grass',
+      'Reeds & Grains',
+      'Ferns',
+      'Broadleaf',
+      'Bushes & Shrubs',
+      'Vines',
+      'Flowers',
+      'Succulents',
+      'Cacti',
+      'Moss & Fungi',
+      'Water & Aquatic',
+    ];
+    return [...PLANT_PRESETS]
+      .sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category))
+      .map((p) => ({
         label: p.name,
         value: p.id,
         group: p.category,
-      })),
-    []
-  );
+      }));
+  }, []);
 
   const filenameBase = `${params.presetId}-lod${lod}-s${params.seed}`;
 
@@ -696,6 +709,7 @@ export default function App() {
                           { label: 'Woody Bush', value: 'bush' },
                           { label: 'Trailing Vine', value: 'vine' },
                           { label: 'Moss Mound', value: 'moss' },
+                          { label: 'Forest Fungi', value: 'mushroom' },
                           { label: 'Water Plant', value: 'aquatic' },
                           { label: 'Succulent', value: 'succulent' },
                           { label: 'Desert Cactus', value: 'cactus' },

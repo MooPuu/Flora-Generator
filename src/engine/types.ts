@@ -8,7 +8,8 @@ export type PlantArchetype =
   | 'vine'
   | 'cactus'
   | 'moss'
-  | 'aquatic';
+  | 'aquatic'
+  | 'mushroom';
 export type PatchShape = 'clump' | 'circle' | 'square' | 'ring';
 export type TextureStyle = 'smooth' | 'ribbed' | 'veined' | 'serrated' | 'bark' | 'moss';
 export type TextureResolution = 256 | 512 | 1024 | 2048;
@@ -110,10 +111,23 @@ export interface MeshStats {
   drawCalls: number;
 }
 
+export type PresetCategory =
+  | 'Grass'
+  | 'Reeds & Grains'
+  | 'Ferns'
+  | 'Broadleaf'
+  | 'Bushes & Shrubs'
+  | 'Vines'
+  | 'Flowers'
+  | 'Succulents'
+  | 'Cacti'
+  | 'Moss & Fungi'
+  | 'Water & Aquatic';
+
 export interface PlantPreset {
   id: string;
   name: string;
-  category: 'Grass' | 'Ferns' | 'Foliage' | 'Flowers & Succulents';
+  category: PresetCategory;
   description: string;
   params: PlantParams;
 }

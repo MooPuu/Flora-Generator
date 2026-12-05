@@ -872,8 +872,8 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
         params.aoStrength,
         rng() * Math.PI * 2,
         {
-          widthCols: 3,
-          lateralBend: (rng() - 0.5) * 0.26,
+          widthCols: lod === 0 && bladeW > 0.055 ? 5 : 3,
+          lateralBend: (rng() - 0.5) * 0.3,
         }
       );
     }
@@ -976,6 +976,34 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
           );
         }
       }
+      // Terminal apical leaflet at the very tip of the frond for a natural tapered finish
+      const frondTip = spinePts[spinePts.length - 1];
+      appendBlade(
+        foliageBuilder,
+        frondTip,
+        yaw,
+        tilt + droop + params.curl * 0.6,
+        frondLen * 0.14 * params.leafSize,
+        frondLen * 0.055 * params.leafSize,
+        0.92,
+        Math.max(2, leafletSegs),
+        0.35,
+        0.15,
+        0,
+        params.vFold,
+        isDry ? dryMidCol : midCol,
+        isDry ? dryTipCol : tipCol,
+        isDry ? dryTipCol : tipCol,
+        hueJ,
+        satJ,
+        litJ,
+        0,
+        windPhase,
+        {
+          widthProfile: (lt) => Math.sin(Math.pow(lt, 0.65) * Math.PI),
+          widthCols: 3,
+        }
+      );
     }
   } else if (params.archetype === 'broadleaf') {
     const leafCols: 3 | 5 = lod === 0 ? 5 : 3;
@@ -1049,9 +1077,11 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
         params.aoStrength * 0.5,
         windPhase,
         {
-          widthProfile: (t) => Math.sin(Math.pow(t, 0.58) * Math.PI) * (0.95 + 0.22 * (1 - t)),
+          // Cordate (heart-lobed) base tapering to an acuminate tropical drip-tip
+          widthProfile: (t) =>
+            Math.sin(Math.pow(t, 0.52) * Math.PI) * (1.02 + 0.28 * Math.sin(t * Math.PI * 0.8) * (1 - t)),
           widthCols: leafCols,
-          edgeWave: 0.07,
+          edgeWave: 0.085,
         }
       );
     }
@@ -1531,14 +1561,50 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
             )
           );
 
-          // Delicate 3D spine needles radiating from rib ridges
+          // 3-needle starburst spine clusters radiating from rib ridges
           if (addSpines && isRidge && lod < 2 && s > 0 && s < pts.length - 1 && (k % 4 === 0 || lod === 0)) {
-            const spLen = baseR * 0.24;
-            const spW = Math.max(0.0025, baseR * 0.022);
-            const v0 = stemBuilder.addVertex(vx - tan.x * spW, vy - tan.y * spW, vz - tan.z * spW, 0, 0, spineCol.r, spineCol.g, spineCol.b, ww, windPhase);
-            const v1 = stemBuilder.addVertex(vx + tan.x * spW, vy + tan.y * spW, vz + tan.z * spW, 1, 0, spineCol.r, spineCol.g, spineCol.b, ww, windPhase);
-            const v2 = stemBuilder.addVertex(vx + dirX * spLen, vy + dirY * spLen + spLen * 0.25, vz + dirZ * spLen, 0.5, 1, spineCol.r * 1.08, spineCol.g * 1.08, spineCol.b * 1.05, ww, windPhase);
-            stemBuilder.addTri(v0, v1, v2);
+            const spLen = baseR * 0.26;
+            const spW = Math.max(0.0022, baseR * 0.018);
+            const spDirs = lod === 0 ? [-0.35, 0, 0.35] : [0];
+            for (const angOff of spDirs) {
+              const v0 = stemBuilder.addVertex(
+                vx - tan.x * spW,
+                vy - tan.y * spW,
+                vz - tan.z * spW,
+                0,
+                0,
+                spineCol.r * 0.9,
+                spineCol.g * 0.9,
+                spineCol.b * 0.9,
+                ww,
+                windPhase
+              );
+              const v1 = stemBuilder.addVertex(
+                vx + tan.x * spW,
+                vy + tan.y * spW,
+                vz + tan.z * spW,
+                1,
+                0,
+                spineCol.r * 0.9,
+                spineCol.g * 0.9,
+                spineCol.b * 0.9,
+                ww,
+                windPhase
+              );
+              const v2 = stemBuilder.addVertex(
+                vx + (dirX + tan.x * angOff) * spLen,
+                vy + (dirY + tan.y * angOff + 0.28) * spLen,
+                vz + (dirZ + tan.z * angOff) * spLen,
+                0.5,
+                1,
+                Math.min(1, spineCol.r * 1.08),
+                Math.min(1, spineCol.g * 1.08),
+                Math.min(1, spineCol.b * 1.05),
+                ww,
+                windPhase
+              );
+              stemBuilder.addTri(v0, v1, v2);
+            }
           }
         }
         rings.push(ring);
@@ -1824,6 +1890,141 @@ export function generatePlant(params: PlantParams, lod: LodLevel = 0): Generated
           foliageBuilder.addTri(centerIdx, midRing[s], midRing[s + 1]);
           foliageBuilder.addQuad(midRing[s], outerRing[s], outerRing[s + 1], midRing[s + 1]);
         }
+      }
+    }
+  } else if (params.archetype === 'mushroom') {
+    // Forest Fungi & Toadstools: curved organic stalks + domed/bell 3D caps + underside gill skirts
+    const capSlices = lod === 2 ? 12 : 20;
+    const capRings = lod === 2 ? 4 : 6;
+    const tmpC = new THREE.Color();
+    const gillCol = stemCol.clone().lerp(new THREE.Color(0xffffff), 0.25);
+
+    for (let i = 0; i < count; i++) {
+      const [rx, rz] = sampleRootPosition(
+        rng,
+        params.patchShape,
+        params.spreadRadius,
+        params.clumpTightness,
+        i,
+        count
+      );
+      const isHero = i === 0;
+      const hVar = isHero ? 1.15 : 0.42 + rng() * (0.62 + params.heightVariance * 0.45);
+      const stalkH = Math.max(0.12, effHeight * hVar);
+      const capR = Math.max(0.06, effWidth * (isHero ? 0.62 : 0.35 + rng() * 0.38));
+      const yaw = rng() * Math.PI * 2;
+      const tilt = isHero ? 0.08 : (0.08 + rng() * 0.32) * params.tiltSpread;
+      const windPhase = rng() * Math.PI * 2;
+
+      // Curved organic mushroom stalk
+      const sSegs = 5;
+      const pts: THREE.Vector3[] = [];
+      let sx = rx;
+      let sy = 0;
+      let sz = rz;
+      const step = stalkH / sSegs;
+      for (let s = 0; s <= sSegs; s++) {
+        const t = s / sSegs;
+        const p = tilt * (1 - t * 0.65) + effDroop * 0.22 * t;
+        if (s > 0) {
+          sx += Math.cos(yaw) * Math.sin(p) * step;
+          sy += Math.cos(p) * step;
+          sz += Math.sin(yaw) * Math.sin(p) * step;
+        }
+        pts.push(new THREE.Vector3(sx, sy, sz));
+      }
+
+      const stalkBaseR = capR * 0.28;
+      const stalkTopR = capR * 0.16;
+      appendStemTube(stemBuilder, pts, stalkBaseR, stalkTopR, lod === 2 ? 5 : 8, stemCol, params.aoStrength, windPhase);
+
+      // Sculpted mushroom cap centered at stalk apex
+      const top = pts[pts.length - 1];
+      const capH = capR * (0.45 + params.vFold * 0.55);
+      const ww = Math.pow(Math.max(0, top.y), 1.35) * 0.3;
+      const hueJ = (rng() - 0.5) * params.colorVariation * 0.25;
+      const satJ = (rng() - 0.5) * params.colorVariation * 0.3;
+      const litJ = (rng() - 0.5) * params.colorVariation * 0.24;
+
+      const capRows: number[][] = [];
+      for (let r = 0; r < capRings; r++) {
+        const t = r / capRings; // 0 = rim -> 1 = near apex
+        const phi = t * (Math.PI * 0.46);
+        const rad = capR * Math.cos(phi) * (1 + 0.04 * Math.sin(t * Math.PI));
+        const cy = top.y - capH * 0.12 + capH * Math.sin(phi);
+        sampleBotanicalColor(t, baseCol, midCol, tipCol, hueJ, satJ, litJ, params.aoStrength * 0.3, tmpC);
+
+        const row: number[] = [];
+        for (let s = 0; s < capSlices; s++) {
+          const a = (s / capSlices) * Math.PI * 2 + yaw;
+          const rimWobble = r === 0 ? 1 + 0.06 * Math.sin(a * 5 + i) : 1;
+          row.push(
+            foliageBuilder.addVertex(
+              top.x + Math.cos(a) * rad * rimWobble,
+              cy,
+              top.z + Math.sin(a) * rad * rimWobble,
+              0.5 + Math.cos(a) * (1 - t) * 0.5,
+              0.5 + Math.sin(a) * (1 - t) * 0.5,
+              tmpC.r,
+              tmpC.g,
+              tmpC.b,
+              ww,
+              windPhase
+            )
+          );
+        }
+        capRows.push(row);
+      }
+
+      sampleBotanicalColor(1, baseCol, midCol, tipCol, hueJ, satJ, litJ, 0, tmpC);
+      const apexIdx = foliageBuilder.addVertex(top.x, top.y + capH * 0.9, top.z, 0.5, 0.5, tmpC.r, tmpC.g, tmpC.b, ww, windPhase);
+
+      for (let r = 0; r < capRows.length - 1; r++) {
+        for (let s = 0; s < capSlices; s++) {
+          const sn = (s + 1) % capSlices;
+          foliageBuilder.addQuad(capRows[r][s], capRows[r][sn], capRows[r + 1][sn], capRows[r + 1][s]);
+        }
+      }
+      const topCapRow = capRows[capRows.length - 1];
+      for (let s = 0; s < capSlices; s++) {
+        foliageBuilder.addTri(topCapRow[s], topCapRow[(s + 1) % capSlices], apexIdx);
+      }
+
+      // Underside radial gill cone connecting outer rim back to stalk top
+      const gillCenter = stemBuilder.addVertex(
+        top.x,
+        top.y - capH * 0.04,
+        top.z,
+        0.5,
+        0.5,
+        gillCol.r * 0.78,
+        gillCol.g * 0.78,
+        gillCol.b * 0.78,
+        ww,
+        windPhase
+      );
+      const gillRim: number[] = [];
+      for (let s = 0; s < capSlices; s++) {
+        const a = (s / capSlices) * Math.PI * 2 + yaw;
+        const rimWobble = 1 + 0.06 * Math.sin(a * 5 + i);
+        const ridge = s % 2 === 0 ? 1.0 : 0.88;
+        gillRim.push(
+          stemBuilder.addVertex(
+            top.x + Math.cos(a) * capR * rimWobble,
+            top.y - capH * 0.12,
+            top.z + Math.sin(a) * capR * rimWobble,
+            s / capSlices,
+            1,
+            gillCol.r * ridge,
+            gillCol.g * ridge,
+            gillCol.b * ridge,
+            ww,
+            windPhase
+          )
+        );
+      }
+      for (let s = 0; s < capSlices; s++) {
+        stemBuilder.addTri(gillCenter, gillRim[(s + 1) % capSlices], gillRim[s]);
       }
     }
   }
